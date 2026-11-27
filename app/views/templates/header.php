@@ -150,14 +150,23 @@
     <!-- NAVBAR ATAS (FIXED) -->
     <nav class="navbar navbar-dark bg-sidebar-custom shadow-sm"
         style="position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; z-index: 1030 !important;">
-        <div class="container-fluid px-3">
-            <button class="navbar-toggler border-0 px-0" type="button" data-bs-toggle="offcanvas"
-                data-bs-target="#sidebarSIA" aria-controls="sidebarSIA">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <a class="navbar-brand ms-2 me-auto fw-bold fs-6" href="<?= BASEURL; ?>">
-                <i class="fas fa-cube text-primary me-2"></i>SIA Aditya Elektronik
-            </a>
+        <div class="container-fluid px-3 d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center">
+                <button class="navbar-toggler border-0 px-0" type="button" data-bs-toggle="offcanvas"
+                    data-bs-target="#sidebarSIA" aria-controls="sidebarSIA">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <a class="navbar-brand ms-2 fw-bold fs-6 d-flex align-items-center mb-0" href="<?= BASEURL; ?>">
+                    <i class="fas fa-cube text-primary me-2"></i>SIA Aditya Elektronik
+                </a>
+            </div>
+            <!-- Jam Digital di Header Sejajar SIA Aditya -->
+            <div class="d-flex align-items-center">
+                <div class="bg-white bg-opacity-10 px-3 py-1 rounded-pill border border-white border-opacity-10 d-flex align-items-center gap-2 text-white">
+                    <i class="far fa-clock text-warning"></i>
+                    <span id="realtime-clock" class="fw-semibold small">Memuat Waktu...</span>
+                </div>
+            </div>
         </div>
     </nav>
 

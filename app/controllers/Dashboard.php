@@ -35,7 +35,11 @@ class Dashboard extends Controller
 
         $data['total_hutang'] = $this->model('Dashboard_model')->getTotalHutang();
         $data['stok_tipis'] = $this->model('Dashboard_model')->getStokTipis();
-        $data['grafik'] = $this->model('Dashboard_model')->getGrafik1Bulan();
+        $data['grafik_bulanan'] = $this->model('Dashboard_model')->getGrafikBulanan();
+        $data['grafik_tahunan'] = $this->model('Dashboard_model')->getGrafikTahunan();
+        $data['grafik'] = $data['grafik_bulanan'];
+        $data['top_barang_mingguan'] = $this->model('Dashboard_model')->getTopBarangMingguan(5);
+        $data['top_barang_bulanan'] = $this->model('Dashboard_model')->getTopBarangBulanan(5);
 
         if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin') {
             $pembayaranModel = $this->model('Pembayaran_model');

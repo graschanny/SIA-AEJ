@@ -35,7 +35,7 @@ class Dashboard_model
                     (
                       (SELECT IFNULL(SUM(total_biaya - total_dibayar), 0) FROM penerimaan WHERE status_bayar != 'Lunas')
                       +
-                      (SELECT IFNULL(SUM(jumlah_utang), 0) FROM saldo_awal_utang)
+                      (SELECT IFNULL(SUM(jumlah_utang - total_dibayar), 0) FROM saldo_awal_utang WHERE status_utang != 'Lunas')
                     ) AS sisa_hutang";
 
         $this->db->query($query);
@@ -55,19 +55,81 @@ class Dashboard_model
         return $this->db->resultSet();
     }
 
-    // 4. Data Grafik Tren Penjualan & Laba 1 Bulan (30 Hari Terakhir)
-    public function getGrafik1Bulan()
+    // 4. Data Grafik Tren Penjualan & Laba Bulanan (30 Hari Terakhir)
+    public function getGrafikBulanan()
     {
         $query = "SELECT 
                     DATE(p.tanggal) AS tanggal,
+                    DATE_FORMAT(p.tanggal, '%d/%m') AS label,
                     IFNULL(SUM(dp.subtotal), 0) AS omset,
                     IFNULL(SUM(dp.subtotal - (dp.jumlah * IF(dp.harga_beli > 0, dp.harga_beli, b.harga_beli))), 0) AS laba
                   FROM penjualan p
                   JOIN detail_penjualan dp ON p.id_penjualan = dp.id_penjualan
                   JOIN barang b ON dp.id_barang = b.id_barang
                   WHERE DATE(p.tanggal) >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
-                  GROUP BY DATE(p.tanggal)
+                  GROUP BY DATE(p.tanggal), DATE_FORMAT(p.tanggal, '%d/%m')
                   ORDER BY DATE(p.tanggal) ASC";
+        $this->db->query($query);
+        return $this->db->resultSet();
+    }
+
+    public function getGrafik1Bulan()
+    {
+        return $this->getGrafikBulanan();
+    }
+
+    // 4b. Data Grafik Tren Penjualan & Laba Tahunan (Per Bulan dalam 12 Bulan Terakhir)
+    public function getGrafikTahunan()
+    {
+        $query = "SELECT 
+                    DATE_FORMAT(p.tanggal, '%Y-%m') AS periode,
+                    DATE_FORMAT(MIN(p.tanggal), '%b %Y') AS label,
+                    IFNULL(SUM(dp.subtotal), 0) AS omset,
+                    IFNULL(SUM(dp.subtotal - (dp.jumlah * IF(dp.harga_beli > 0, dp.harga_beli, b.harga_beli))), 0) AS laba
+                  FROM penjualan p
+                  JOIN detail_penjualan dp ON p.id_penjualan = dp.id_penjualan
+                  JOIN barang b ON dp.id_barang = b.id_barang
+                  WHERE p.tanggal >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+                  GROUP BY DATE_FORMAT(p.tanggal, '%Y-%m')
+                  ORDER BY periode ASC";
+        $this->db->query($query);
+        return $this->db->resultSet();
+    }
+
+    // 4c. Top Barang Paling Banyak Terjual Mingguan (7 Hari Terakhir)
+    public function getTopBarangMingguan($limit = 5)
+    {
+        $query = "SELECT 
+                    b.id_barang,
+                    b.nama_barang,
+                    IFNULL(SUM(dp.jumlah), 0) AS total_qty,
+                    IFNULL(SUM(dp.subtotal), 0) AS total_nominal
+                  FROM detail_penjualan dp
+                  JOIN penjualan p ON dp.id_penjualan = p.id_penjualan
+                  JOIN barang b ON dp.id_barang = b.id_barang
+                  WHERE DATE(p.tanggal) >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+                  GROUP BY b.id_barang, b.nama_barang
+                  ORDER BY total_qty DESC
+                  LIMIT " . intval($limit);
+        $this->db->query($query);
+        return $this->db->resultSet();
+    }
+
+    // 4d. Top Barang Paling Banyak Terjual Bulanan (30 Hari Terakhir)
+    public function getTopBarangBulanan($limit = 5)
+    {
+        $query = "SELECT 
+                    b.id_barang,
+                    b.nama_barang,
+                    IFNULL(SUM(dp.jumlah), 0) AS total_qty,
+                    IFNULL(SUM(dp.subtotal), 0) AS total_nominal
+                  FROM detail_penjualan dp
+                  JOIN penjualan p ON dp.id_penjualan = p.id_penjualan
+                  JOIN barang b ON dp.id_barang = b.id_barang
+                  WHERE DATE(p.tanggal) >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+                  GROUP BY b.id_barang, b.nama_barang
+                  ORDER BY total_qty DESC
+                  LIMIT " . intval($limit);
         $this->db->query($query);
         return $this->db->resultSet();
     }

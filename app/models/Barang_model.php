@@ -1,6 +1,7 @@
-<?php 
+<?php
 
-class Barang_model {
+class Barang_model
+{
     private $table = 'barang';
     private $db;
 
@@ -10,18 +11,20 @@ class Barang_model {
     }
 
     // Mengambil semua data barang untuk ditampilkan di tabel
-    public function getAllBarang() {
-            $this->db->query('SELECT * FROM barang');
-            return $this->db->resultSet(); // Mengembalikan semua baris data barang
-        }
+    public function getAllBarang()
+    {
+        $this->db->query('SELECT * FROM barang');
+        return $this->db->resultSet(); // Mengembalikan semua baris data barang
+    }
 
 
-    public function tambahDataBarang($data) {
+    public function tambahDataBarang($data)
+    {
         // Sanitasi dan batas aman tipe data numerik (mencegah SQLSTATE 22003 Out of range)
-        $stok = isset($data['stok']) && is_numeric($data['stok']) ? max(0, min(10000000, (int)$data['stok'])) : 0;
-        $harga_beli = isset($data['harga_beli']) && is_numeric($data['harga_beli']) ? max(0, min(2000000000, (int)$data['harga_beli'])) : 0;
-        $harga_jual = isset($data['harga_jual']) && is_numeric($data['harga_jual']) ? max(0, min(2000000000, (int)$data['harga_jual'])) : 0;
-        $harga_diskon = !empty($data['harga_diskon']) && is_numeric($data['harga_diskon']) ? max(0, min(2000000000, (int)$data['harga_diskon'])) : 0;
+        $stok = isset($data['stok']) && is_numeric($data['stok']) ? max(0, min(10000000, (int) $data['stok'])) : 0;
+        $harga_beli = isset($data['harga_beli']) && is_numeric($data['harga_beli']) ? max(0, min(2000000000, (int) $data['harga_beli'])) : 0;
+        $harga_jual = isset($data['harga_jual']) && is_numeric($data['harga_jual']) ? max(0, min(2000000000, (int) $data['harga_jual'])) : 0;
+        $harga_diskon = !empty($data['harga_diskon']) && is_numeric($data['harga_diskon']) ? max(0, min(2000000000, (int) $data['harga_diskon'])) : 0;
         $foto = !empty($data['foto']) ? $data['foto'] : null;
         $barcode = !empty($data['barcode']) ? trim($data['barcode']) : null;
 
@@ -29,9 +32,9 @@ class Barang_model {
                     (kode_barang, barcode, nama_barang, foto, harga_beli, harga_jual, harga_diskon, stok) 
                   VALUES 
                     (:kode_barang, :barcode, :nama_barang, :foto, :harga_beli, :harga_jual, :harga_diskon, :stok)";
-                  
+
         $this->db->query($query);
-        
+
         // Bind semua data
         $this->db->bind('kode_barang', $data['kode_barang']);
         $this->db->bind('barcode', $barcode);
@@ -41,12 +44,13 @@ class Barang_model {
         $this->db->bind('harga_jual', $harga_jual);
         $this->db->bind('harga_diskon', $harga_diskon);
         $this->db->bind('stok', $stok);
-        
+
         $this->db->execute();
         return $this->db->rowCount();
     }
 
-    public function hapusDataBarang($id) {
+    public function hapusDataBarang($id)
+    {
         // 1. Cek apakah barang memiliki relasi riwayat transaksi
         $this->db->query("SELECT COUNT(*) as total FROM detail_penjualan WHERE id_barang = :id");
         $this->db->bind('id', $id);
@@ -106,18 +110,20 @@ class Barang_model {
         }
     }
 
-    public function getBarangById($id) {
+    public function getBarangById($id)
+    {
         $this->db->query('SELECT * FROM barang WHERE id_barang = :id');
         $this->db->bind('id', $id);
         return $this->db->single();
     }
 
-    public function ubahDataBarang($data) {
+    public function ubahDataBarang($data)
+    {
         $barcode = !empty($data['barcode']) ? trim($data['barcode']) : null;
-        $stok = isset($data['stok']) && is_numeric($data['stok']) ? max(0, min(10000000, (int)$data['stok'])) : 0;
-        $harga_beli = isset($data['harga_beli']) && is_numeric($data['harga_beli']) ? max(0, min(2000000000, (int)$data['harga_beli'])) : 0;
-        $harga_jual = isset($data['harga_jual']) && is_numeric($data['harga_jual']) ? max(0, min(2000000000, (int)$data['harga_jual'])) : 0;
-        $harga_diskon = !empty($data['harga_diskon']) && is_numeric($data['harga_diskon']) ? max(0, min(2000000000, (int)$data['harga_diskon'])) : 0;
+        $stok = isset($data['stok']) && is_numeric($data['stok']) ? max(0, min(10000000, (int) $data['stok'])) : 0;
+        $harga_beli = isset($data['harga_beli']) && is_numeric($data['harga_beli']) ? max(0, min(2000000000, (int) $data['harga_beli'])) : 0;
+        $harga_jual = isset($data['harga_jual']) && is_numeric($data['harga_jual']) ? max(0, min(2000000000, (int) $data['harga_jual'])) : 0;
+        $harga_diskon = !empty($data['harga_diskon']) && is_numeric($data['harga_diskon']) ? max(0, min(2000000000, (int) $data['harga_diskon'])) : 0;
 
         // Jika ada foto baru yang diunggah
         if (isset($data['foto'])) {
@@ -142,9 +148,9 @@ class Barang_model {
                         stok = :stok
                     WHERE id_barang = :id_barang";
         }
-                
+
         $this->db->query($query);
-        
+
         // Bind semua data ke query
         $this->db->bind('kode_barang', $data['kode_barang']);
         $this->db->bind('barcode', $barcode);
@@ -157,7 +163,7 @@ class Barang_model {
         $this->db->bind('harga_diskon', $harga_diskon);
         $this->db->bind('stok', $stok);
         $this->db->bind('id_barang', $data['id_barang']);
-        
+
         $this->db->execute();
         return $this->db->rowCount();
     }
@@ -183,7 +189,8 @@ class Barang_model {
     public function getBarangByBarcodeOrKode($code)
     {
         $code = trim($code);
-        if ($code === '') return false;
+        if ($code === '')
+            return false;
 
         // Cari dulu barcode yang cocok persis
         $this->db->query("SELECT * FROM barang WHERE barcode = :code LIMIT 1");
@@ -273,11 +280,11 @@ class Barang_model {
         }
 
         // Urutkan berdasarkan score tertinggi
-        usort($exactList, function($a, $b) {
+        usort($exactList, function ($a, $b) {
             return $b['ai_score'] <=> $a['ai_score'];
         });
 
-        usort($altList, function($a, $b) {
+        usort($altList, function ($a, $b) {
             return $b['ai_score'] <=> $a['ai_score'];
         });
 
@@ -290,23 +297,176 @@ class Barang_model {
 
 
     // Menghasilkan kode barang otomatis (contoh: BRG001, BRG002, dst.)
-public function generateKodeBarang()
-{
-    $query = "SELECT MAX(kode_barang) as kode_terbesar FROM barang WHERE kode_barang LIKE 'BRG%'";
-    $this->db->query($query);
-    $data = $this->db->single();
-    
-    $kodeTerbesar = $data['kode_terbesar'];
+    public function generateKodeBarang()
+    {
+        $query = "SELECT MAX(kode_barang) as kode_terbesar FROM barang WHERE kode_barang LIKE 'BRG%'";
+        $this->db->query($query);
+        $data = $this->db->single();
 
-    if ($kodeTerbesar) {
-        // Ambil angka setelah 'BRG' (misal 'BRG007' diambil 7)
-        $urutan = (int) substr($kodeTerbesar, 3);
-        $urutan++;
-    } else {
-        $urutan = 1;
+        $kodeTerbesar = $data['kode_terbesar'];
+
+        if ($kodeTerbesar) {
+            // Ambil angka setelah 'BRG' (misal 'BRG007' diambil 7)
+            $urutan = (int) substr($kodeTerbesar, 3);
+            $urutan++;
+        } else {
+            $urutan = 1;
+        }
+
+        // Format menjadi 3 digit angka (BRG001, BRG002, ...)
+        return 'BRG' . sprintf('%03d', $urutan);
     }
 
-    // Format menjadi 3 digit angka (BRG001, BRG002, ...)
-    return 'BRG' . sprintf('%03d', $urutan);
-}
+    // Ambil rincian histori pembelian supplier, harga rata-rata, dan harga sebelumnya untuk tracking HPP
+    public function getHistoriPembelianBarang($id_barang)
+    {
+        $barang = $this->getBarangById($id_barang);
+        if (!$barang) {
+            return null;
+        }
+
+        // 1. Ambil data Saldo Awal Barang jika ada
+        $this->db->query("SELECT * FROM saldo_awal_barang WHERE id_barang = :id LIMIT 1");
+        $this->db->bind('id', $id_barang);
+        $saldoAwal = $this->db->single();
+
+        // 2. Ambil riwayat faktur penerimaan supplier
+        $query = "SELECT dp.id_detail, dp.id_penerimaan, dp.jumlah, dp.harga_beli, dp.subtotal,
+                         p.no_faktur, p.tanggal, p.nama_supplier, p.status_bayar
+                  FROM detail_penerimaan dp
+                  JOIN penerimaan p ON dp.id_penerimaan = p.id_penerimaan
+                  WHERE dp.id_barang = :id_barang
+                  ORDER BY p.tanggal ASC, dp.id_detail ASC";
+        $this->db->query($query);
+        $this->db->bind('id_barang', $id_barang);
+        $raw = $this->db->resultSet();
+
+        $allEntries = [];
+
+        // Masukkan data awal barang (Saldo Awal) ke baris pertama riwayat jika ada
+        if ($saldoAwal && floatval($saldoAwal['stok_awal']) > 0) {
+            $tglAwal = !empty($saldoAwal['created_at']) ? date('Y-m-d', strtotime($saldoAwal['created_at'])) : '2026-10-30';
+            $allEntries[] = [
+                'id_detail'     => 'sa_' . $saldoAwal['id'],
+                'id_penerimaan' => null,
+                'no_faktur'     => 'SALDO-AWAL',
+                'tanggal'       => $tglAwal,
+                'nama_supplier' => 'Saldo / Stok Awal Toko',
+                'jumlah'        => floatval($saldoAwal['stok_awal']),
+                'harga_beli'    => floatval($saldoAwal['harga_pokok']),
+                'subtotal'      => floatval($saldoAwal['total_nilai'] ?: ($saldoAwal['stok_awal'] * $saldoAwal['harga_pokok'])),
+                'is_saldo_awal' => true
+            ];
+        } elseif (empty($raw) && floatval($barang['harga_beli']) > 0) {
+            // Jika belum ada penerimaan supplier sama sekali, tampilkan input awal master barang
+            $allEntries[] = [
+                'id_detail'     => 'master_init',
+                'id_penerimaan' => null,
+                'no_faktur'     => 'INPUT-AWAL',
+                'tanggal'       => date('Y-m-d'),
+                'nama_supplier' => 'Input Master Barang Awal',
+                'jumlah'        => floatval($barang['stok']),
+                'harga_beli'    => floatval($barang['harga_beli']),
+                'subtotal'      => floatval($barang['stok'] * $barang['harga_beli']),
+                'is_saldo_awal' => true
+            ];
+        }
+
+        // Masukkan riwayat penerimaan supplier berikutnya
+        foreach ($raw as $r) {
+            $allEntries[] = [
+                'id_detail'     => $r['id_detail'],
+                'id_penerimaan' => $r['id_penerimaan'],
+                'no_faktur'     => !empty($r['no_faktur']) ? $r['no_faktur'] : ('FAK-' . $r['id_penerimaan']),
+                'tanggal'       => $r['tanggal'],
+                'nama_supplier' => $r['nama_supplier'],
+                'jumlah'        => floatval($r['jumlah']),
+                'harga_beli'    => floatval($r['harga_beli']),
+                'subtotal'      => floatval($r['subtotal'] ?? ($r['jumlah'] * $r['harga_beli'])),
+                'is_saldo_awal' => false
+            ];
+        }
+
+        $totalQty = 0;
+        $totalNilai = 0;
+        $riwayat = [];
+
+        foreach ($allEntries as $idx => $r) {
+            $qty = floatval($r['jumlah']);
+            $harga = floatval($r['harga_beli']);
+            $totalQty += $qty;
+            $totalNilai += ($qty * $harga);
+
+            $selisih = null;
+            $persen = null;
+            $statusTren = 'awal';
+
+            if ($idx > 0) {
+                $prevHarga = floatval($allEntries[$idx - 1]['harga_beli']);
+                $selisih = $harga - $prevHarga;
+                $persen = ($prevHarga > 0) ? round(($selisih / $prevHarga) * 100, 1) : 0;
+                if ($selisih > 0) {
+                    $statusTren = 'naik';
+                } elseif ($selisih < 0) {
+                    $statusTren = 'turun';
+                } else {
+                    $statusTren = 'tetap';
+                }
+            }
+
+            $riwayat[] = array_merge($r, [
+                'selisih'     => $selisih,
+                'persen'      => $persen,
+                'status_tren' => $statusTren
+            ]);
+        }
+
+        // Urutkan riwayat dari yang terbaru di atas untuk tabel
+        $riwayatDesc = array_reverse($riwayat);
+
+        $count = count($riwayat);
+        $hargaTerakhir = ($count > 0) ? $riwayat[$count - 1]['harga_beli'] : floatval($barang['harga_beli']);
+        $hargaSebelumnya = ($count > 1) ? $riwayat[$count - 2]['harga_beli'] : null;
+        $selisihTerakhir = ($hargaSebelumnya !== null) ? ($hargaTerakhir - $hargaSebelumnya) : null;
+        $persenTerakhir = ($hargaSebelumnya !== null && $hargaSebelumnya > 0) ? round(($selisihTerakhir / $hargaSebelumnya) * 100, 1) : 0;
+        $statusTrenTerakhir = 'awal';
+
+        if ($selisihTerakhir !== null) {
+            if ($selisihTerakhir > 0) {
+                $statusTrenTerakhir = 'naik';
+            } elseif ($selisihTerakhir < 0) {
+                $statusTrenTerakhir = 'turun';
+            } else {
+                $statusTrenTerakhir = 'tetap';
+            }
+        }
+
+        $hargaRataRata = ($totalQty > 0) ? round($totalNilai / $totalQty) : floatval($barang['harga_beli']);
+
+        return [
+            'barang' => [
+                'id_barang'    => $barang['id_barang'],
+                'kode_barang'  => $barang['kode_barang'],
+                'barcode'      => $barang['barcode'],
+                'nama_barang'  => $barang['nama_barang'],
+                'stok'         => $barang['stok'],
+                'harga_master' => floatval($barang['harga_beli']),
+                'harga_jual'   => floatval($barang['harga_jual'])
+            ],
+            'ringkasan' => [
+                'total_faktur'         => count($raw),
+                'total_riwayat'        => $count,
+                'total_qty'            => $totalQty,
+                'total_nilai'          => $totalNilai,
+                'harga_master'         => floatval($barang['harga_beli']),
+                'harga_rata_rata'      => $hargaRataRata,
+                'harga_terakhir'       => $hargaTerakhir,
+                'harga_sebelumnya'     => $hargaSebelumnya,
+                'selisih_terakhir'     => $selisihTerakhir,
+                'persen_terakhir'      => $persenTerakhir,
+                'status_tren_terakhir' => $statusTrenTerakhir
+            ],
+            'riwayat' => $riwayatDesc
+        ];
+    }
 }

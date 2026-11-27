@@ -1,34 +1,36 @@
 <?php
 
-class Pembayaran extends Controller {
-    public function __construct() {
+class Pembayaran extends Controller
+{
+    public function __construct()
+    {
         $this->requireAuth(['admin']);
     }
     public function index()
     {
         $data['judul'] = 'Pembayaran Supplier & Histori Pelunasan';
 
-        $tab         = $_GET['tab'] ?? 'tagihan';
-        $keyword     = $_GET['keyword'] ?? '';
-        $supplier    = trim($_GET['supplier'] ?? '');
-        $status      = $_GET['status'] ?? '';
-        $tgl_mulai   = $_GET['tgl_mulai'] ?? '';
+        $tab = $_GET['tab'] ?? 'tagihan';
+        $keyword = $_GET['keyword'] ?? '';
+        $supplier = trim($_GET['supplier'] ?? '');
+        $status = $_GET['status'] ?? '';
+        $tgl_mulai = $_GET['tgl_mulai'] ?? '';
         $tgl_selesai = $_GET['tgl_selesai'] ?? '';
 
         $pembayaranModel = $this->model('Pembayaran_model');
 
-        $data['tagihan']          = $pembayaranModel->getAllTagihan($keyword, $supplier, $status, $tgl_mulai, $tgl_selesai);
-        $data['riwayat_semua']    = $pembayaranModel->getAllRiwayatPembayaran($keyword, $supplier, $tgl_mulai, $tgl_selesai);
-        $data['daftar_supplier']  = $pembayaranModel->getDaftarSupplier();
-        $data['summary_tagihan']  = $pembayaranModel->getSummaryTagihan();
-        $data['summary_riwayat']  = $pembayaranModel->getSummaryRiwayat($keyword, $supplier, $tgl_mulai, $tgl_selesai);
+        $data['tagihan'] = $pembayaranModel->getAllTagihan($keyword, $supplier, $status, $tgl_mulai, $tgl_selesai);
+        $data['riwayat_semua'] = $pembayaranModel->getAllRiwayatPembayaran($keyword, $supplier, $tgl_mulai, $tgl_selesai);
+        $data['daftar_supplier'] = $pembayaranModel->getDaftarSupplier();
+        $data['summary_tagihan'] = $pembayaranModel->getSummaryTagihan();
+        $data['summary_riwayat'] = $pembayaranModel->getSummaryRiwayat($keyword, $supplier, $tgl_mulai, $tgl_selesai);
 
-        $data['tab']              = $tab;
-        $data['keyword']          = $keyword;
-        $data['supplier']         = $supplier;
-        $data['status']           = $status;
-        $data['tgl_mulai']        = $tgl_mulai;
-        $data['tgl_selesai']      = $tgl_selesai;
+        $data['tab'] = $tab;
+        $data['keyword'] = $keyword;
+        $data['supplier'] = $supplier;
+        $data['status'] = $status;
+        $data['tgl_mulai'] = $tgl_mulai;
+        $data['tgl_selesai'] = $tgl_selesai;
 
         $this->view('templates/header', $data);
         $this->view('pembayaran/index', $data);
@@ -44,7 +46,7 @@ class Pembayaran extends Controller {
             if (isset($_FILES['bukti_bayar']) && $_FILES['bukti_bayar']['error'] === 0) {
                 $ext = pathinfo($_FILES['bukti_bayar']['name'], PATHINFO_EXTENSION);
                 $namaFileBukti = 'BAYAR_' . time() . '_' . rand(100, 999) . '.' . $ext;
-                
+
                 // Buat folder otomatis jika belum ada
                 if (!is_dir('public/img/bukti_bayar')) {
                     mkdir('public/img/bukti_bayar', 0777, true);
@@ -53,7 +55,8 @@ class Pembayaran extends Controller {
             }
 
             if ($this->model('Pembayaran_model')->simpanPembayaran($_POST, $namaFileBukti) > 0) {
-                header('Location: ' . BASEURL . '/pembayaran?tab=histori');
+                $redirect = !empty($_POST['redirect']) ? trim($_POST['redirect']) : 'pembayaran?tab=histori';
+                header('Location: ' . BASEURL . '/' . ltrim($redirect, '/'));
                 exit;
             }
         }
@@ -62,12 +65,16 @@ class Pembayaran extends Controller {
     public function getRiwayat()
     {
         // Bersihkan output buffer jika ada string/HTML lain yang tersangkut
-        if (ob_get_length()) ob_clean(); 
+        if (ob_get_length())
+            ob_clean();
 
         header('Content-Type: application/json');
 
-        if (isset($_POST['id_penerimaan'])) {
-            $riwayat = $this->model('Pembayaran_model')->getRiwayatByPenerimaan($_POST['id_penerimaan']);
+        $id = $_POST['id_penerimaan'] ?? $_POST['id_referensi'] ?? null;
+        $sumber = trim($_POST['sumber'] ?? 'penerimaan');
+
+        if ($id) {
+            $riwayat = $this->model('Pembayaran_model')->getRiwayatByPenerimaan($id, $sumber);
             echo json_encode($riwayat);
             exit; // Pastikan script berhenti di sini agar tidak merusak JSON
         }
@@ -81,9 +88,9 @@ class Pembayaran extends Controller {
      */
     public function cetakRiwayatPdf()
     {
-        $keyword     = $_GET['keyword'] ?? '';
-        $supplier    = trim($_GET['supplier'] ?? '');
-        $tgl_mulai   = $_GET['tgl_mulai'] ?? '';
+        $keyword = $_GET['keyword'] ?? '';
+        $supplier = trim($_GET['supplier'] ?? '');
+        $tgl_mulai = $_GET['tgl_mulai'] ?? '';
         $tgl_selesai = $_GET['tgl_selesai'] ?? '';
 
         $riwayat = $this->model('Pembayaran_model')->getAllRiwayatPembayaran($keyword, $supplier, $tgl_mulai, $tgl_selesai);

@@ -244,7 +244,7 @@
                             <th scope="col" class="text-end" style="width: 130px;">Sudah Bayar</th>
                             <th scope="col" class="text-end" style="width: 140px;">Sisa Piutang</th>
                             <th scope="col" class="text-center" style="width: 110px;">Status</th>
-                            <th scope="col" class="text-center" style="width: 190px;">Aksi</th>
+                            <th scope="col" class="text-center" style="min-width: 260px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -349,7 +349,7 @@
                                                     data-sisa="<?= round(floatval($row['sisa_piutang'])); ?>"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#modalBayarPiutang">
-                                                    <i class="fas fa-hand-holding-dollar me-1"></i> Bayar
+                                                    <i class="fas fa-hand-holding-dollar me-1"></i> Dibayar
                                                 </button>
                                             <?php else: ?>
                                                 <span
@@ -382,7 +382,7 @@
                                                     target="_blank"
                                                     class="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 shadow-sm"
                                                     title="Cetak Struk Kasir">
-                                                    <i class="fas fa-receipt"></i>
+                                                    <i class="fas fa-receipt me-1"></i> Struk
                                                 </a>
                                             <?php endif; ?>
                                         </div>

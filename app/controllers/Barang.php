@@ -1,20 +1,23 @@
-<?php 
+<?php
 
-class Barang extends Controller {
-    public function __construct() {
+class Barang extends Controller
+{
+    public function __construct()
+    {
         $this->requireAuth(['admin', 'kasir', 'gudang']);
     }
-    
+
     // Menampilkan halaman daftar barang
-    public function index() {
+    public function index()
+    {
         $data['judul'] = 'Daftar Master Barang';
-        
+
         // Memanggil model dan dimasukkan ke key 'barang'
         $data['barang'] = $this->model('Barang_model')->getAllBarang();
-        
+
         // Memuat tampilan
         $this->view('templates/header', $data);
-        $this->view('barang/index', $data); 
+        $this->view('barang/index', $data);
         $this->view('templates/footer');
     }
 
@@ -22,14 +25,15 @@ class Barang extends Controller {
     public function tambah()
     {
         $data['judul'] = 'Tambah Barang';
-        
+
         $this->view('templates/header', $data);
         $this->view('barang/tambah', $data);
         $this->view('templates/footer');
     }
 
     // Memproses penyimpanan data barang baru
-    public function simpan() {
+    public function simpan()
+    {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $fotoName = null;
             if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
@@ -47,36 +51,36 @@ class Barang extends Controller {
 
             // Sanitasi input barcode dan deteksi jika barcode tidak sengaja ter-scan ke kolom stok
             $barcode = trim($_POST['barcode'] ?? '');
-            $rawStok = trim((string)($_POST['stok'] ?? '0'));
+            $rawStok = trim((string) ($_POST['stok'] ?? '0'));
 
-            if (strlen($rawStok) >= 8 || (is_numeric($rawStok) && (float)$rawStok > 1000000)) {
+            if (strlen($rawStok) >= 8 || (is_numeric($rawStok) && (float) $rawStok > 1000000)) {
                 // User tidak sengaja men-scan barcode ke input stok
                 if (empty($barcode)) {
                     $barcode = $rawStok;
                 }
                 $stok = 0;
             } else {
-                $stok = max(0, min(1000000, (int)$rawStok));
+                $stok = max(0, min(1000000, (int) $rawStok));
             }
 
-            $harga_beli   = max(0, min(2000000000, (int)($_POST['harga_beli'] ?? 0)));
-            $harga_jual   = max(0, min(2000000000, (int)($_POST['harga_jual'] ?? 0)));
-            $harga_diskon = max(0, min(2000000000, (int)($_POST['harga_diskon'] ?? 0)));
+            $harga_beli = max(0, min(2000000000, (int) ($_POST['harga_beli'] ?? 0)));
+            $harga_jual = max(0, min(2000000000, (int) ($_POST['harga_jual'] ?? 0)));
+            $harga_diskon = max(0, min(2000000000, (int) ($_POST['harga_diskon'] ?? 0)));
 
             // Petakan semua data dari form ke dalam array $data
             $data = [
-                'kode_barang'  => trim($_POST['kode_barang'] ?? ''),
-                'barcode'      => $barcode,
-                'nama_barang'  => trim($_POST['nama_barang'] ?? ''),
-                'foto'         => $fotoName,
-                'harga_beli'   => $harga_beli,
-                'harga_jual'   => $harga_jual,
+                'kode_barang' => trim($_POST['kode_barang'] ?? ''),
+                'barcode' => $barcode,
+                'nama_barang' => trim($_POST['nama_barang'] ?? ''),
+                'foto' => $fotoName,
+                'harga_beli' => $harga_beli,
+                'harga_jual' => $harga_jual,
                 'harga_diskon' => $harga_diskon,
-                'stok'         => $stok
+                'stok' => $stok
             ];
 
             try {
-                if( $this->model('Barang_model')->tambahDataBarang($data) > 0 ) {
+                if ($this->model('Barang_model')->tambahDataBarang($data) > 0) {
                     $_SESSION['flash_barang'] = [
                         'type' => 'success',
                         'pesan' => 'Data barang <strong>' . htmlspecialchars($data['nama_barang']) . '</strong> berhasil ditambahkan.'
@@ -103,10 +107,10 @@ class Barang extends Controller {
     public function ubah($id)
     {
         $data['judul'] = 'Ubah Data Barang';
-        
+
         // Mengambil data barang spesifik yang akan diedit
         $data['barang'] = $this->model('Barang_model')->getBarangById($id);
-        
+
         // Memuat tampilan form ubah
         $this->view('templates/header', $data);
         $this->view('barang/ubah', $data);
@@ -114,45 +118,47 @@ class Barang extends Controller {
     }
 
     // Memproses *update* data dari form ubah barang
-    public function ubahData() {
+    public function ubahData()
+    {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $id = $_POST['id_barang'];
             $barangLama = $this->model('Barang_model')->getBarangById($id);
 
             // Sanitasi input barcode dan deteksi jika barcode tidak sengaja ter-scan ke kolom stok
             $barcode = trim($_POST['barcode'] ?? '');
-            $rawStok = trim((string)($_POST['stok'] ?? '0'));
+            $rawStok = trim((string) ($_POST['stok'] ?? '0'));
 
-            if (strlen($rawStok) >= 8 || (is_numeric($rawStok) && (float)$rawStok > 1000000)) {
+            if (strlen($rawStok) >= 8 || (is_numeric($rawStok) && (float) $rawStok > 1000000)) {
                 if (empty($barcode)) {
                     $barcode = $rawStok;
                 }
                 $stok = $barangLama['stok'] ?? 0;
             } else {
-                $stok = max(0, min(1000000, (int)$rawStok));
+                $stok = max(0, min(1000000, (int) $rawStok));
             }
 
-            $harga_beli   = max(0, min(2000000000, (int)($_POST['harga_beli'] ?? 0)));
-            $harga_jual   = max(0, min(2000000000, (int)($_POST['harga_jual'] ?? 0)));
-            $harga_diskon = max(0, min(2000000000, (int)($_POST['harga_diskon'] ?? 0)));
+            $harga_beli = max(0, min(2000000000, (int) ($_POST['harga_beli'] ?? 0)));
+            $harga_jual = max(0, min(2000000000, (int) ($_POST['harga_jual'] ?? 0)));
+            $harga_diskon = max(0, min(2000000000, (int) ($_POST['harga_diskon'] ?? 0)));
 
             // Petakan semua data POST, termasuk id_barang untuk klausa WHERE
             $data = [
-                'id_barang'    => $id, 
-                'kode_barang'  => trim($_POST['kode_barang'] ?? ''),
-                'barcode'      => $barcode,
-                'nama_barang'  => trim($_POST['nama_barang'] ?? ''),
-                'harga_beli'   => $harga_beli,
-                'harga_jual'   => $harga_jual,
+                'id_barang' => $id,
+                'kode_barang' => trim($_POST['kode_barang'] ?? ''),
+                'barcode' => $barcode,
+                'nama_barang' => trim($_POST['nama_barang'] ?? ''),
+                'harga_beli' => $harga_beli,
+                'harga_jual' => $harga_jual,
                 'harga_diskon' => $harga_diskon,
-                'stok'         => $stok
+                'stok' => $stok
             ];
 
             // Cek jika kasir/admin memilih hapus foto
             if (!empty($_POST['hapus_foto']) && $_POST['hapus_foto'] == '1') {
                 if ($barangLama && !empty($barangLama['foto'])) {
                     $oldPath = __DIR__ . '/../../public/img/barang/' . $barangLama['foto'];
-                    if (file_exists($oldPath)) @unlink($oldPath);
+                    if (file_exists($oldPath))
+                        @unlink($oldPath);
                 }
                 $data['foto'] = null;
             }
@@ -171,7 +177,8 @@ class Barang extends Controller {
                         // Hapus foto lama jika ada
                         if ($barangLama && !empty($barangLama['foto'])) {
                             $oldPath = $targetDir . $barangLama['foto'];
-                            if (file_exists($oldPath)) @unlink($oldPath);
+                            if (file_exists($oldPath))
+                                @unlink($oldPath);
                         }
                         $data['foto'] = $fotoName;
                     }
@@ -200,7 +207,7 @@ class Barang extends Controller {
     // Cadangan method pengolah data lama (jika form mengarah ke sini)
     public function prosesUbah()
     {
-        if( $this->model('Barang_model')->ubahDataBarang($_POST) > 0 ) {
+        if ($this->model('Barang_model')->ubahDataBarang($_POST) > 0) {
             header('Location: ' . BASEURL . '/barang');
             exit;
         } else {
@@ -234,62 +241,63 @@ class Barang extends Controller {
     {
         // 1. Ambil SEMUA data barang dari model
         $data['brg'] = $this->model('Barang_model')->getAllBarang();
-        
+
         // 2. Panggil file library FPDF
         require_once __DIR__ . '/../../vendor/fpdf/fpdf.php';
-        
+
         // 3. Inisialisasi PDF (P = Portrait, mm = milimeter, A4 = ukuran kertas)
-        $pdf = new FPDF('P','mm','A4');
+        $pdf = new FPDF('P', 'mm', 'A4');
         $pdf->AddPage();
-        
+
         // Judul Laporan
-        $pdf->SetFont('Arial','B',16);
-        $pdf->Cell(190,7,'LAPORAN MASTER BARANG',0,1,'C');
-        $pdf->SetFont('Arial','B',12);
-        $pdf->Cell(190,7,'SIA Aditya Elektronik',0,1,'C');
-        $pdf->Ln(10); 
-        
+        $pdf->SetFont('Arial', 'B', 16);
+        $pdf->Cell(190, 7, 'LAPORAN MASTER BARANG', 0, 1, 'C');
+        $pdf->SetFont('Arial', 'B', 12);
+        $pdf->Cell(190, 7, 'SIA Aditya Elektronik', 0, 1, 'C');
+        $pdf->Ln(10);
+
         // Header Tabel (Total Lebar Kolom = 190mm sesuai lebar efektif kertas A4)
-        $pdf->SetFont('Arial','B',9); // Ukuran font sedikit dikecilkan agar muat
-        $pdf->Cell(10,8,'No',1,0,'C');
-        $pdf->Cell(25,8,'Kode Barang',1,0,'C');
-        $pdf->Cell(50,8,'Nama Barang',1,0,'C');
-        $pdf->Cell(30,8,'Harga Beli',1,0,'C');
-        $pdf->Cell(30,8,'Harga Jual',1,0,'C');
-        $pdf->Cell(15,8,'Stok',1,1,'C'); // Angka 1 di akhir artinya ganti baris
-        
+        $pdf->SetFont('Arial', 'B', 9); // Ukuran font sedikit dikecilkan agar muat
+        $pdf->Cell(10, 8, 'No', 1, 0, 'C');
+        $pdf->Cell(25, 8, 'Kode Barang', 1, 0, 'C');
+        $pdf->Cell(50, 8, 'Nama Barang', 1, 0, 'C');
+        $pdf->Cell(30, 8, 'Harga Beli', 1, 0, 'C');
+        $pdf->Cell(30, 8, 'Harga Jual', 1, 0, 'C');
+        $pdf->Cell(15, 8, 'Stok', 1, 1, 'C'); // Angka 1 di akhir artinya ganti baris
+
         // Isi Tabel (Menggunakan seluruh struktur kolom database baru)
-        $pdf->SetFont('Arial','',9);
+        $pdf->SetFont('Arial', '', 9);
         $i = 1;
-        foreach($data['brg'] as $brg) {
-            $pdf->Cell(10,8,$i++,1,0,'C');
-            $pdf->Cell(25,8,($brg['kode_barang'] ?? '-'),1,0,'C');
-            
+        foreach ($data['brg'] as $brg) {
+            $pdf->Cell(10, 8, $i++, 1, 0, 'C');
+            $pdf->Cell(25, 8, ($brg['kode_barang'] ?? '-'), 1, 0, 'C');
+
             // Batasi karakter nama barang jika terlalu panjang agar tidak merusak tabel
             $nama_barang = strlen($brg['nama_barang']) > 25 ? substr($brg['nama_barang'], 0, 22) . '...' : $brg['nama_barang'];
-            $pdf->Cell(50,8,$nama_barang,1,0);
-            
+            $pdf->Cell(50, 8, $nama_barang, 1, 0);
+
             // Format nominal ke mata uang Rupiah
-            $harga_beli   = 'Rp ' . number_format($brg['harga_beli'] ?? 0, 0, ',', '.');
-            $harga_jual   = 'Rp ' . number_format($brg['harga_jual'] ?? 0, 0, ',', '.');
-            
-            $pdf->Cell(30,8,$harga_beli,1,0,'R'); 
-            $pdf->Cell(30,8,$harga_jual,1,0,'R'); 
-            
-            $pdf->Cell(15,8,($brg['stok'] ?? 0),1,1,'C');
+            $harga_beli = 'Rp ' . number_format($brg['harga_beli'] ?? 0, 0, ',', '.');
+            $harga_jual = 'Rp ' . number_format($brg['harga_jual'] ?? 0, 0, ',', '.');
+
+            $pdf->Cell(30, 8, $harga_beli, 1, 0, 'R');
+            $pdf->Cell(30, 8, $harga_jual, 1, 0, 'R');
+
+            $pdf->Cell(15, 8, ($brg['stok'] ?? 0), 1, 1, 'C');
         }
-        
+
         // Cetak langsung ke preview browser
         $pdf->Output('I', 'Laporan_All_Master_Barang.pdf');
     }
 
     // Menampilkan hasil pencarian barang
-    public function cari() {
+    public function cari()
+    {
         $data['judul'] = 'Daftar Master Barang';
-        
+
         // Ambil keyword dari $_POST, jika kosong kembali ke index biasa
         $keyword = $_POST['keyword'] ?? '';
-        if( empty($keyword) ) {
+        if (empty($keyword)) {
             header('Location: ' . BASEURL . '/barang');
             exit;
         }
@@ -300,13 +308,14 @@ class Barang extends Controller {
 
         // Memuat tampilan dengan data hasil pencarian
         $this->view('templates/header', $data);
-        $this->view('barang/index', $data); 
+        $this->view('barang/index', $data);
         $this->view('templates/footer');
     }
 
     // Method untuk melayani Live Search via JavaScript Fetch
     // Method untuk melayani Live Search via JavaScript Fetch
-    public function liveCari($keyword = '') {
+    public function liveCari($keyword = '')
+    {
         // Decode URL keyword jika ada karakter khusus/spasi
         $keyword = urldecode($keyword);
 
@@ -360,6 +369,12 @@ class Barang extends Controller {
                                </a>";
             }
 
+            if ($role !== 'kasir') {
+                $aksiHtml .= " <button type='button' class='btn btn-sm btn-outline-info rounded-2 px-2 py-1 btn-histori-hpp' data-id='{$brg['id_barang']}' title='Histori Pembelian & Tracking HPP'>
+                                <i class='fas fa-clock-rotate-left fs-6'></i>
+                               </button>";
+            }
+
             $barcode = !empty($brg['barcode']) ? htmlspecialchars($brg['barcode']) : '';
             $barcodeHtml = $barcode !== '' ? "<div class='mt-1 small text-muted d-flex align-items-center gap-1' title='Barcode: {$barcode}'><i class='fas fa-barcode text-primary'></i><span class='font-monospace fw-semibold text-dark' style='font-size:0.82rem;'>{$barcode}</span></div>" : '';
 
@@ -371,11 +386,15 @@ class Barang extends Controller {
                             {$barcodeHtml}
                         </td>
                         <td><span class='fw-bold text-dark fs-6'>{$nama}</span></td>";
-            
+
             if ($role !== 'kasir') {
-                $html .= "<td class='text-end text-secondary fw-semibold'>Rp {$hargaBeli}</td>";
+                $html .= "<td class='text-end'>
+                            <a href='javascript:void(0)' class='text-decoration-none text-dark fw-bold btn-histori-hpp' data-id='{$brg['id_barang']}' title='Klik untuk detail histori HPP'>
+                                Rp {$hargaBeli} <i class='fas fa-chart-line text-primary ms-1' style='font-size:0.8rem;'></i>
+                            </a>
+                          </td>";
             }
-            
+
             $html .= "  <td class='text-end text-primary fw-bold'>Rp {$hargaJual}</td>
                         <td class='text-center'>
                             <span class='badge rounded-pill px-3 py-1 {$badgeStokClass}'>{$stok} Unit</span>
@@ -391,6 +410,27 @@ class Barang extends Controller {
 
         // Kirimkan HTML utuh sekaligus
         echo $html;
+        exit;
+    }
+
+    // Endpoint AJAX untuk mengambil rincian histori pembelian supplier & pelacakan HPP
+    public function getHistoriHpp($id = null)
+    {
+        if (ob_get_length()) ob_clean();
+        header('Content-Type: application/json');
+
+        if (!$id) {
+            echo json_encode(['status' => false, 'pesan' => 'ID barang tidak valid']);
+            exit;
+        }
+
+        $histori = $this->model('Barang_model')->getHistoriPembelianBarang($id);
+        if (!$histori) {
+            echo json_encode(['status' => false, 'pesan' => 'Data barang tidak ditemukan']);
+            exit;
+        }
+
+        echo json_encode(['status' => true, 'data' => $histori]);
         exit;
     }
 }

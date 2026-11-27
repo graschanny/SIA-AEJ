@@ -895,13 +895,76 @@ class Penjualan extends Controller
                         <span class="text-dark fw-medium" style="line-height: 1.4;">' . $barang . '</span>
                     </td>
                     <td class="text-end fw-bold text-dark fs-6">Rp ' . $total . '</td>
-                    <td class="text-center">
-                        <a href="' . $urlStruk . '" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-semibold shadow-sm">
+                    <td class="text-center text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-semibold shadow-sm btn-detail-trx me-1" data-id="' . $row['id_penjualan'] . '">
+                            <i class="fas fa-eye me-1"></i> Detail & HPP
+                        </button>
+                        <a href="' . $urlStruk . '" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fw-semibold shadow-sm">
                             <i class="fas fa-print me-1"></i> Struk
                         </a>
                     </td>
                   </tr>';
         }
+    }
+
+    /**
+     * Endpoint AJAX untuk mengambil rincian penjualan, HPP snapshot terkunci, dan laba kotor
+     */
+    public function getDetailAjax($id)
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $id = (int)$id;
+        $penjualan = $this->model('Penjualan_model')->getPenjualanById($id);
+        if (!$penjualan) {
+            echo json_encode(['status' => false, 'pesan' => 'Transaksi tidak ditemukan']);
+            return;
+        }
+
+        $items = $this->model('Penjualan_model')->getDetailPenjualan($id);
+        $totalHpp = 0;
+        $detailList = [];
+
+        foreach ($items as $it) {
+            $qty = (int) $it['jumlah'];
+            $hargaSatuan = (float) $it['harga_satuan'];
+            $diskon = (float) ($it['diskon'] ?? 0);
+            $subtotal = (float) $it['subtotal'];
+            $hppPerUnit = (float) ($it['harga_beli'] ?? 0);
+            $totalHppItem = $hppPerUnit * $qty;
+            $labaItem = $subtotal - $totalHppItem;
+
+            $totalHpp += $totalHppItem;
+
+            $detailList[] = [
+                'id_detail'     => $it['id_detail'],
+                'nama_barang'   => $it['nama_barang'],
+                'jumlah'        => $qty,
+                'harga_satuan'  => $hargaSatuan,
+                'diskon'        => $diskon,
+                'subtotal'      => $subtotal,
+                'hpp_snapshot'  => $hppPerUnit,
+                'total_hpp'     => $totalHppItem,
+                'laba_kotor'    => $labaItem,
+            ];
+        }
+
+        $totalPenjualan = (float) $penjualan['total_harga'];
+        $labaKotorTotal = $totalPenjualan - $totalHpp;
+        $marginPersen = ($totalPenjualan > 0) ? round(($labaKotorTotal / $totalPenjualan) * 100, 1) : 0;
+
+        echo json_encode([
+            'status' => true,
+            'data'   => [
+                'penjualan' => $penjualan,
+                'items'     => $detailList,
+                'ringkasan' => [
+                    'total_penjualan' => $totalPenjualan,
+                    'total_hpp'       => $totalHpp,
+                    'total_laba'      => $labaKotorTotal,
+                    'margin_persen'   => $marginPersen
+                ]
+            ]
+        ]);
     }
 
     /**
