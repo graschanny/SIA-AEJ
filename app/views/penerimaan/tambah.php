@@ -159,7 +159,7 @@
                                                     <i class="fas fa-cube me-1"></i> Detail Master Barang Baru
                                                 </div>
                                                 <div class="mb-2">
-                                                    <label class="form-label small mb-1 fw-semibold text-muted">Jenis Kode Barang:</label>
+                                                    <label class="form-label small mb-1 fw-semibold text-muted">Jenis Kode Barang <small class="fw-normal">(Opsional)</small>:</label>
                                                     <select class="form-select kode-prefix-baru" name="kode_prefix_baru[]">
                                                         <option value="">-- Cari / Pilih Jenis Kode (Default: BRG) --</option>
                                                         <?php foreach ($data['jenis_kode'] as $jk) : ?>
@@ -283,7 +283,7 @@ $(document).ready(function() {
         if ($(this).val() === 'NEW') {
             boxBaru.show();
             initSelect2Kode(inputKode);
-            inputKode.prop('required', true);
+            inputKode.prop('required', false);
             inputNama.prop('required', true);
             inputJual.prop('required', true);
         } else {

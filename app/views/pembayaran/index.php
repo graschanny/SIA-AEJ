@@ -626,7 +626,6 @@
                         <select class="form-select" name="metode_bayar" required>
                             <option value="Transfer Bank">Transfer Bank</option>
                             <option value="Tunai / Cash">Tunai / Cash</option>
-                            <option value="Giro / Cek">Giro / Cek</option>
                         </select>
                     </div>
 

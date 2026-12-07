@@ -41,6 +41,43 @@ class Piutang extends Controller
         $this->view('templates/footer');
     }
 
+    public function getSnapToken()
+    {
+        header('Content-Type: application/json');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            echo json_encode(['status' => false, 'error' => 'Method not allowed']);
+            exit;
+        }
+
+        $nominal = (int) preg_replace('/[^0-9]/', '', (string) ($_POST['nominal'] ?? '0'));
+        $info    = trim($_POST['faktur_pelanggan'] ?? 'Pembayaran Piutang');
+
+        if ($nominal <= 0) {
+            echo json_encode(['status' => false, 'error' => 'Nominal pembayaran harus lebih dari Rp 0']);
+            exit;
+        }
+
+        $transaction_details = [
+            'order_id'     => 'PIU-' . time() . '-' . rand(100, 999),
+            'gross_amount' => $nominal
+        ];
+
+        $item_details = [[
+            'id'       => 'CICILAN-PIUTANG',
+            'price'    => $nominal,
+            'quantity' => 1,
+            'name'     => substr('Cicilan Piutang: ' . $info, 0, 50)
+        ]];
+
+        $res = getMidtransSnapToken($transaction_details, $item_details);
+        if (!empty($res['status']) && !empty($res['token'])) {
+            echo json_encode(['status' => true, 'token' => $res['token']]);
+        } else {
+            echo json_encode(['status' => false, 'error' => 'Gagal dari Midtrans: ' . ($res['error'] ?? 'Unknown error')]);
+        }
+        exit;
+    }
+
     public function simpan()
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {

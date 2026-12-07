@@ -46,7 +46,7 @@ class Pembayaran_model
                         sau.id AS id_referensi,
                         sau.id AS id_penerimaan,
                         'saldo_awal' AS sumber,
-                        sau.no_faktur,
+                        COALESCE(NULLIF(sau.no_faktur, ''), '-') AS no_faktur,
                         sau.tgl_faktur AS tanggal,
                         sau.jatuh_tempo,
                         sau.nama_supplier,
@@ -56,7 +56,7 @@ class Pembayaran_model
                         (sau.jumlah_utang - sau.total_dibayar) AS sisa_tagihan,
                         sau.status_utang AS status_bayar,
                         sau.keterangan,
-                        sau.keterangan AS barang_dibeli,
+                        COALESCE(NULLIF(sau.detail_barang, ''), NULLIF(sau.keterangan, ''), '-') AS barang_dibeli,
                         DATEDIFF(sau.jatuh_tempo, CURDATE()) AS sisa_hari_tempo
                     FROM saldo_awal_utang sau
                     LEFT JOIN supplier s ON sau.nama_supplier = s.nama_supplier
@@ -145,12 +145,12 @@ class Pembayaran_model
     {
         if ($sumber === 'saldo_awal') {
             $this->db->query("SELECT sau.id AS id_referensi, sau.id AS id_penerimaan, 'saldo_awal' AS sumber,
-                                     sau.no_faktur, sau.tgl_faktur AS tanggal, sau.jatuh_tempo,
+                                     COALESCE(NULLIF(sau.no_faktur, ''), '-') AS no_faktur, sau.tgl_faktur AS tanggal, sau.jatuh_tempo,
                                      sau.nama_supplier, s.no_telp AS no_telp_supplier,
                                      sau.jumlah_utang AS total_biaya, sau.total_dibayar,
                                      (sau.jumlah_utang - sau.total_dibayar) AS sisa_tagihan,
                                      sau.status_utang AS status_bayar, sau.keterangan,
-                                     sau.keterangan AS barang_dibeli
+                                     COALESCE(NULLIF(sau.detail_barang, ''), NULLIF(sau.keterangan, ''), '-') AS barang_dibeli
                               FROM saldo_awal_utang sau
                               LEFT JOIN supplier s ON sau.nama_supplier = s.nama_supplier
                               WHERE sau.id = :id LIMIT 1");
@@ -191,7 +191,7 @@ class Pembayaran_model
                         WHEN ps.id_penerimaan IS NOT NULL THEN 'penerimaan'
                         ELSE 'saldo_awal'
                     END AS sumber,
-                    COALESCE(p.no_faktur, sau.no_faktur, '-') AS no_faktur,
+                    COALESCE(NULLIF(p.no_faktur, ''), NULLIF(sau.no_faktur, ''), '-') AS no_faktur,
                     COALESCE(p.tanggal, sau.tgl_faktur) AS tgl_faktur,
                     COALESCE(p.jatuh_tempo, sau.jatuh_tempo) AS jatuh_tempo,
                     COALESCE(p.nama_supplier, sau.nama_supplier, 'Supplier') AS nama_supplier,
@@ -200,7 +200,8 @@ class Pembayaran_model
                         (SELECT GROUP_CONCAT(CONCAT(b.nama_barang, ' (', dp.jumlah, ')') SEPARATOR ', ')
                          FROM detail_penerimaan dp JOIN barang b ON dp.id_barang = b.id_barang
                          WHERE dp.id_penerimaan = p.id_penerimaan),
-                        sau.keterangan,
+                        NULLIF(sau.detail_barang, ''),
+                        NULLIF(sau.keterangan, ''),
                         '-'
                     ) AS barang_dibeli,
                     SUM(ps.jumlah_bayar) OVER (

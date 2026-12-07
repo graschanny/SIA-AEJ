@@ -63,15 +63,28 @@ class Barang extends Controller
                 $stok = max(0, min(1000000, (int) $rawStok));
             }
 
-            $harga_beli = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_beli'] ?? 0))));
-            $harga_jual = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_jual'] ?? 0))));
+            $rawHargaBeli = preg_replace('/[^0-9]/', '', (string) ($_POST['harga_beli'] ?? ''));
+            $rawHargaJual = preg_replace('/[^0-9]/', '', (string) ($_POST['harga_jual'] ?? ''));
+            $namaBarang   = trim($_POST['nama_barang'] ?? '');
+
+            if ($namaBarang === '' || $rawHargaBeli === '' || $rawHargaJual === '' || $rawStok === '') {
+                $_SESSION['flash_barang'] = [
+                    'type' => 'danger',
+                    'pesan' => 'Nama barang, harga beli, harga jual, dan stok awal wajib diisi.'
+                ];
+                header('Location: ' . BASEURL . '/barang/tambah');
+                exit;
+            }
+
+            $harga_beli = max(0, min(2000000000, (int) $rawHargaBeli));
+            $harga_jual = max(0, min(2000000000, (int) $rawHargaJual));
             $harga_diskon = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_diskon'] ?? 0))));
 
             // Petakan semua data dari form ke dalam array $data
             $data = [
                 'kode_barang' => trim($_POST['kode_barang'] ?? ''),
                 'barcode' => $barcode,
-                'nama_barang' => trim($_POST['nama_barang'] ?? ''),
+                'nama_barang' => $namaBarang,
                 'foto' => $fotoName,
                 'harga_beli' => $harga_beli,
                 'harga_jual' => $harga_jual,

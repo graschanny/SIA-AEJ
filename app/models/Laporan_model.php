@@ -51,9 +51,9 @@ class Laporan_model
 
         return [
             'total_pendapatan_kotor' => $omset_kotor,
-            'potongan_penjualan'     => $potongan,
-            'total_pendapatan'       => $omset_bersih,
-            'total_hpp'              => $hpp
+            'potongan_penjualan' => $potongan,
+            'total_pendapatan' => $omset_bersih,
+            'total_hpp' => $hpp
         ];
     }
 
@@ -120,11 +120,22 @@ class Laporan_model
     }
 
     /**
-     * 4. Modal Awal Bulan Berjalan: Ditarik otomatis dari Modal Awal Inisial + Akumulasi Laba Rugi s/d bulan lalu via tabel_jurnal
+     * Helper: Ambil saldo_awal dari tabel coa untuk kode akun tertentu
+     */
+    private function getCoaSaldoAwal($kode_akun)
+    {
+        $this->db->query("SELECT COALESCE(saldo_awal, 0) AS saldo_awal FROM coa WHERE kode_akun = :kode LIMIT 1");
+        $this->db->bind('kode', $kode_akun);
+        $res = $this->db->single();
+        return floatval($res['saldo_awal'] ?? 0);
+    }
+
+    /**
+     * 4. Modal Awal Bulan Berjalan: Ditarik otomatis dari coa.saldo_awal (Akun 301) + Akumulasi Laba Rugi s/d bulan lalu via tabel_jurnal
      */
     public function getModalAwal($tgl_mulai)
     {
-        $modal_awal_inisial = floatval($this->getPengaturan('modal_awal_inisial', 10000000));
+        $modal_awal_inisial = $this->getCoaSaldoAwal('301');
 
         // Akumulasi Laba Rugi dari tabel_jurnal sebelum tgl_mulai:
         // Pendapatan Bersih (401 kredit - debet dikurangi Potongan 402/403) - HPP (501) - Beban (6xx)
@@ -146,29 +157,30 @@ class Laporan_model
     }
 
     /**
-     * 4b. Menghitung Saldo Piutang Usaha (Pelanggan) MURNI dari tabel_jurnal (Akun 103)
-     * Piutang = SUM(debet - kredit) s/d tgl_selesai
+     * 4b. Menghitung Saldo Piutang Usaha (Pelanggan) dari coa.saldo_awal (103) + mutasi tabel_jurnal
+     * Piutang = saldo_awal(103) + SUM(debet - kredit) s/d tgl_selesai
      */
     public function getPiutangUsaha($tgl_selesai)
     {
+        $saldo_awal = $this->getCoaSaldoAwal('103');
         $this->db->query("SELECT COALESCE(SUM(debet) - SUM(kredit), 0) AS saldo_piutang 
                           FROM tabel_jurnal 
                           WHERE kode_akun = '103' AND tgl_transaksi <= :tgl_selesai");
         $this->db->bind('tgl_selesai', $tgl_selesai);
-        $piutang = floatval($this->db->single()['saldo_piutang'] ?? 0);
+        $mutasi = floatval($this->db->single()['saldo_piutang'] ?? 0);
 
-        return max(0, $piutang);
+        return max(0, $saldo_awal + $mutasi);
     }
 
     /**
-     * 5. Arus Kas Berjalan (Running Balance) MURNI dari tabel_jurnal
+     * 5. Arus Kas Berjalan (Running Balance) dari coa.saldo_awal + mutasi tabel_jurnal
      * - Akun 101: Kas di Laci (Tunai)
      * - Akun 102: Kas Bank / E-Wallet (QRIS)
      */
     public function getArusKas($tgl_mulai, $tgl_selesai)
     {
-        $kas_laci_awal_inisial = floatval($this->getPengaturan('kas_laci_awal', 3000000));
-        $kas_bank_awal_inisial = floatval($this->getPengaturan('kas_bank_awal', 2601504));
+        $kas_laci_awal_inisial = $this->getCoaSaldoAwal('101');
+        $kas_bank_awal_inisial = $this->getCoaSaldoAwal('102');
 
         // --- 1. SALDO AWAL (Arus kas s/d sebelum tgl_mulai via tabel_jurnal) ---
         // Kas Laci (101)
@@ -230,15 +242,12 @@ class Laporan_model
     }
 
     /**
-     * 6. Menghitung Nilai Aset Persediaan Barang MURNI dari tabel_jurnal (Akun 104)
-     * Persediaan = persediaan_awal + SUM(debet - kredit) s/d tgl_selesai
+     * 6. Menghitung Nilai Aset Persediaan Barang dari coa.saldo_awal (Akun 104) + mutasi tabel_jurnal
+     * Persediaan = saldo_awal(104) + SUM(debet - kredit) s/d tgl_selesai
      */
     public function getNilaiPersediaan($tgl_selesai)
     {
-        $modal_awal_inisial = floatval($this->getPengaturan('modal_awal_inisial', 10000000));
-        $kas_laci_awal_inisial = floatval($this->getPengaturan('kas_laci_awal', 3000000));
-        $kas_bank_awal_inisial = floatval($this->getPengaturan('kas_bank_awal', 2601504));
-        $persediaan_awal = $modal_awal_inisial - $kas_laci_awal_inisial - $kas_bank_awal_inisial; // 4.398.496
+        $persediaan_awal = $this->getCoaSaldoAwal('104');
 
         $this->db->query("SELECT COALESCE(SUM(debet) - SUM(kredit), 0) AS mutasi_persediaan 
                           FROM tabel_jurnal 
@@ -250,18 +259,19 @@ class Laporan_model
     }
 
     /**
-     * 7. Menghitung Sisa Utang Usaha ke Supplier MURNI dari tabel_jurnal (Akun 201)
-     * Utang Usaha (Normal Kredit) = SUM(kredit - debet) s/d tgl_selesai
+     * 7. Menghitung Sisa Utang Usaha ke Supplier dari coa.saldo_awal (Akun 201) + mutasi tabel_jurnal
+     * Utang Usaha (Normal Kredit) = saldo_awal(201) + SUM(kredit - debet) s/d tgl_selesai
      */
     public function getSisaUtangSupplier($tgl_selesai)
     {
+        $saldo_awal = $this->getCoaSaldoAwal('201');
         $this->db->query("SELECT COALESCE(SUM(kredit) - SUM(debet), 0) AS saldo_utang 
                           FROM tabel_jurnal 
                           WHERE kode_akun = '201' AND tgl_transaksi <= :tgl_selesai");
         $this->db->bind('tgl_selesai', $tgl_selesai);
-        $utang = floatval($this->db->single()['saldo_utang'] ?? 0);
+        $mutasi = floatval($this->db->single()['saldo_utang'] ?? 0);
 
-        return max(0, $utang);
+        return max(0, $saldo_awal + $mutasi);
     }
 
     /**

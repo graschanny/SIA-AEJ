@@ -1,3 +1,4 @@
+<script src="<?= MIDTRANS_SNAP_JS ?>" data-client-key="<?= MIDTRANS_CLIENT_KEY ?>"></script>
 <style>
     .card-piutang {
         border-radius: 14px;
@@ -631,6 +632,7 @@
                 <div class="modal-body p-4">
                     <input type="hidden" name="id_referensi" id="modal_id_referensi">
                     <input type="hidden" name="sumber" id="modal_sumber">
+                    <input type="hidden" id="piutang_midtrans_success" value="0">
 
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
@@ -670,10 +672,9 @@
                     <div class="mb-3">
                         <label for="metode_bayar" class="form-label small fw-bold text-dark mb-1">Metode Penerimaan
                             Uang</label>
-                        <select class="form-select rounded-3" name="metode_bayar" required>
+                        <select class="form-select rounded-3" name="metode_bayar" id="modal_metode_bayar" required>
                             <option value="Tunai / Cash">Tunai / Cash di Kasir</option>
-                            <option value="Transfer Bank">Transfer Bank / QRIS</option>
-                            <option value="Giro / Cek">Giro / Cek</option>
+                            <option value="QRIS (Midtrans)">QRIS (Midtrans Gateway)</option>
                         </select>
                     </div>
 
@@ -822,8 +823,126 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (!validatePiutangNominal()) {
                 e.preventDefault();
+                return;
+            }
+
+            const metodeSelect = document.getElementById('modal_metode_bayar');
+            const midtransSuccessEl = document.getElementById('piutang_midtrans_success');
+            const btnSubmit = document.getElementById('btn_submit_piutang');
+            if (metodeSelect && metodeSelect.value === 'QRIS (Midtrans)' && midtransSuccessEl && midtransSuccessEl.value === '0') {
+                e.preventDefault();
+                if (typeof snap === 'undefined') {
+                    alert('Midtrans Snap belum siap. Pastikan koneksi internet aktif lalu muat ulang halaman.');
+                    return;
+                }
+
+                const origHtml = btnSubmit ? btnSubmit.innerHTML : '';
+                if (btnSubmit) {
+                    btnSubmit.disabled = true;
+                    btnSubmit.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Memproses QRIS...';
+                }
+
+                const nominalClean = parseInt((inputJumlahBayar ? inputJumlahBayar.value : '0').replace(/[^0-9]/g, ''), 10) || 0;
+                const fd = new FormData();
+                fd.append('nominal', String(nominalClean));
+                fd.append('faktur_pelanggan', (document.getElementById('modal_faktur_pelanggan') || {}).value || 'Piutang');
+
+                const controller = new AbortController();
+                const timerId = setTimeout(function () { controller.abort(); }, 15000);
+
+                fetch('<?= BASEURL; ?>/piutang/getSnapToken', {
+                    method: 'POST',
+                    body: fd,
+                    signal: controller.signal
+                })
+                .then(function (r) { return r.text(); })
+                .then(function (rawText) {
+                    clearTimeout(timerId);
+                    let res = null;
+                    try {
+                        res = JSON.parse(rawText);
+                    } catch (e) {
+                        alert('Respons server tidak valid: ' + rawText.substring(0, 150));
+                        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origHtml; }
+                        return;
+                    }
+
+                    if (res && res.status && res.token) {
+                        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origHtml; }
+                        const modalEl = document.getElementById('modalBayarPiutang');
+                        const modalInst = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
+
+                        const launchSnap = function () {
+                            try {
+                                snap.pay(res.token, {
+                                    onSuccess: function () {
+                                        midtransSuccessEl.value = '1';
+                                        formPiutang.submit();
+                                    },
+                                    onPending: function () {
+                                        alert('Menunggu pembayaran QRIS diselesaikan.');
+                                        if (modalInst) { modalInst.show(); }
+                                    },
+                                    onError: function () {
+                                        alert('Pembayaran QRIS gagal.');
+                                        if (modalInst) { modalInst.show(); }
+                                    },
+                                    onClose: function () {
+                                        if (modalInst) { modalInst.show(); }
+                                    }
+                                });
+                            } catch (err) {
+                                alert('Gagal membuka popup Midtrans: ' + (err && err.message ? err.message : err));
+                                if (modalInst) { modalInst.show(); }
+                            }
+                        };
+
+                        if (modalEl && modalInst && modalEl.classList.contains('show')) {
+                            let launched = false;
+                            const runOnce = function () {
+                                if (launched) return;
+                                launched = true;
+                                launchSnap();
+                            };
+                            modalEl.addEventListener('hidden.bs.modal', runOnce, { once: true });
+                            setTimeout(runOnce, 350);
+                            modalInst.hide();
+                        } else {
+                            launchSnap();
+                        }
+                    } else {
+                        alert((res && res.error) ? res.error : 'Gagal menghubungi Midtrans');
+                        if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origHtml; }
+                    }
+                })
+                .catch(function (err) {
+                    clearTimeout(timerId);
+                    alert(err && err.name === 'AbortError'
+                        ? 'Koneksi ke Midtrans timeout (lebih dari 15 detik). Silakan coba lagi.'
+                        : 'Gagal terhubung ke server Midtrans.');
+                    if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.innerHTML = origHtml; }
+                });
             }
         });
+    }
+
+    const selectMetodePiutang = document.getElementById('modal_metode_bayar');
+    function updatePiutangSubmitLabel() {
+        const btn = document.getElementById('btn_submit_piutang');
+        if (!btn || !selectMetodePiutang) return;
+        if (selectMetodePiutang.value === 'QRIS (Midtrans)') {
+            btn.innerHTML = '<i class="fas fa-qrcode me-1"></i> Bayar via QRIS (Midtrans)';
+        } else {
+            btn.innerHTML = '<i class="fas fa-save me-1"></i> Simpan Penerimaan';
+        }
+    }
+    if (selectMetodePiutang) {
+        selectMetodePiutang.addEventListener('change', function () {
+            const ms = document.getElementById('piutang_midtrans_success');
+            if (ms) ms.value = '0';
+            updatePiutangSubmitLabel();
+        });
+        updatePiutangSubmitLabel();
     }
 
     // 1. Tombol Buka Modal Bayar
@@ -841,6 +960,8 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('modal_sumber').value = sumber;
             document.getElementById('modal_faktur_pelanggan').value = faktur + ' - ' + pelanggan;
             document.getElementById('modal_sisa_tampil').value = 'Rp ' + formatRibuan(sisa);
+            const msReset = document.getElementById('piutang_midtrans_success');
+            if (msReset) msReset.value = '0';
 
             // Dikosongkan agar diinput sendiri secara manual oleh pengguna
             if (inputJumlahBayar) {

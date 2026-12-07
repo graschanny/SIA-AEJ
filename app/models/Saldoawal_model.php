@@ -33,10 +33,12 @@ class Saldoawal_model {
             $this->db->query("CREATE TABLE IF NOT EXISTS saldo_awal_piutang (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 nama_konsumen VARCHAR(150) NOT NULL,
-                no_faktur VARCHAR(100) NOT NULL,
+                no_faktur VARCHAR(100) NOT NULL DEFAULT '',
                 tgl_faktur DATE NOT NULL,
                 jatuh_tempo DATE NULL,
                 jumlah_piutang DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+                detail_barang TEXT NULL,
+                items_json TEXT NULL,
                 keterangan VARCHAR(255) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -48,18 +50,141 @@ class Saldoawal_model {
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 id_supplier INT NULL,
                 nama_supplier VARCHAR(150) NOT NULL,
-                no_faktur VARCHAR(100) NOT NULL,
+                no_faktur VARCHAR(100) NOT NULL DEFAULT '',
                 tgl_faktur DATE NOT NULL,
                 jatuh_tempo DATE NULL,
                 jumlah_utang DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+                detail_barang TEXT NULL,
+                items_json TEXT NULL,
                 keterangan VARCHAR(255) NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
             $this->db->execute();
+
+            // Pastikan kolom rincian barang tersedia pada tabel eksisting
+            $this->ensureColumn('saldo_awal_piutang', 'detail_barang', 'TEXT NULL AFTER jumlah_piutang');
+            $this->ensureColumn('saldo_awal_piutang', 'items_json', 'TEXT NULL AFTER detail_barang');
+            $this->ensureColumn('saldo_awal_utang', 'detail_barang', 'TEXT NULL AFTER jumlah_utang');
+            $this->ensureColumn('saldo_awal_utang', 'items_json', 'TEXT NULL AFTER detail_barang');
         } catch (PDOException $e) {
             // Abaikan jika tabel sudah dibuat
         }
+    }
+
+    /**
+     * Tambah kolom bila belum ada pada tabel (aman untuk database eksisting)
+     */
+    private function ensureColumn($table, $column, $definition)
+    {
+        $this->db->query("SHOW COLUMNS FROM {$table} LIKE '{$column}'");
+        $exists = $this->db->single();
+        if (!$exists) {
+            $this->db->query("ALTER TABLE {$table} ADD COLUMN {$column} {$definition}");
+            $this->db->execute();
+        }
+    }
+
+    /**
+     * Generate kode barang otomatis unik (BRG001, BRG002, dst.)
+     */
+    private function generateKodeBarangOtomatis()
+    {
+        $this->db->query("SELECT kode_barang FROM barang WHERE kode_barang LIKE 'BRG%' ORDER BY id_barang DESC LIMIT 20");
+        $rows = $this->db->resultSet();
+        $maxNum = 0;
+        foreach ($rows as $r) {
+            if (preg_match('/^BRG(\d+)$/i', trim($r['kode_barang']), $m)) {
+                $num = intval($m[1]);
+                if ($num > $maxNum) {
+                    $maxNum = $num;
+                }
+            }
+        }
+        if ($maxNum === 0) {
+            $this->db->query("SELECT COUNT(*) AS total FROM barang");
+            $cnt = $this->db->single();
+            $maxNum = intval($cnt['total'] ?? 0);
+        }
+        $next = $maxNum + 1;
+        while (true) {
+            $candidate = 'BRG' . sprintf('%03d', $next);
+            $this->db->query("SELECT id_barang FROM barang WHERE kode_barang = :kode LIMIT 1");
+            $this->db->bind('kode', $candidate);
+            if (!$this->db->single()) {
+                return $candidate;
+            }
+            $next++;
+        }
+    }
+
+    /**
+     * Susun ringkasan teks & JSON barang yang dipilih dari Saldo Awal Persediaan
+     * @param string $priceType 'hpp' (saldo awal utang) atau 'jual' (saldo awal piutang)
+     */
+    private function parseSelectedSaldoBarang($data, $priceType = 'hpp')
+    {
+        $rawIds  = isset($data['items_id_barang']) && is_array($data['items_id_barang']) ? $data['items_id_barang'] : [];
+        $rawQtys = isset($data['items_qty']) && is_array($data['items_qty']) ? $data['items_qty'] : [];
+
+        $merged = [];
+        foreach ($rawIds as $idx => $rawId) {
+            $idBarang = intval($rawId);
+            if ($idBarang <= 0) {
+                continue;
+            }
+            $qtyStr = $rawQtys[$idx] ?? '1';
+            $qty = max(1, intval(preg_replace('/[^0-9]/', '', (string)$qtyStr)));
+            if (!isset($merged[$idBarang])) {
+                $merged[$idBarang] = 0;
+            }
+            $merged[$idBarang] += $qty;
+        }
+
+        if (empty($merged)) {
+            return [
+                'detail_barang' => '',
+                'items_json'    => '[]',
+                'total_harga'   => 0
+            ];
+        }
+
+        $items = [];
+        $labels = [];
+        $totalHarga = 0;
+        foreach ($merged as $idBarang => $qty) {
+            $this->db->query("SELECT sab.id_barang, b.kode_barang, b.nama_barang, sab.harga_pokok, b.harga_jual 
+                              FROM saldo_awal_barang sab 
+                              JOIN barang b ON sab.id_barang = b.id_barang 
+                              WHERE sab.id_barang = :id LIMIT 1");
+            $this->db->bind('id', $idBarang);
+            $row = $this->db->single();
+            if ($row) {
+                $harga = ($priceType === 'jual')
+                    ? intval($row['harga_jual'] ?? 0)
+                    : intval($row['harga_pokok'] ?? 0);
+                $subtotal = $qty * $harga;
+                $totalHarga += $subtotal;
+
+                $items[] = [
+                    'id_barang'   => intval($row['id_barang']),
+                    'kode_barang' => $row['kode_barang'],
+                    'nama_barang' => $row['nama_barang'],
+                    'qty'         => $qty,
+                    'harga'       => $harga,
+                    'subtotal'    => $subtotal
+                ];
+                $hargaFmt = number_format($harga, 0, ',', '.');
+                $subFmt   = number_format($subtotal, 0, ',', '.');
+                $labels[] = "{$row['nama_barang']} ({$qty} x Rp {$hargaFmt} = Rp {$subFmt})";
+            }
+        }
+
+        return [
+            'detail_barang' => implode(', ', $labels),
+            'items_json'    => json_encode($items, JSON_UNESCAPED_UNICODE),
+            'total_harga'   => $totalHarga
+        ];
     }
 
     /* =========================================================================
@@ -126,42 +251,112 @@ class Saldoawal_model {
 
     public function simpanSaldoAwalBarang($data)
     {
-        $id         = isset($data['id']) ? intval($data['id']) : 0;
-        $id_barang  = intval($data['id_barang'] ?? 0);
-        $stok_awal  = intval(preg_replace('/[^0-9]/', '', $data['stok_awal'] ?? '0'));
+        $id          = isset($data['id']) ? intval($data['id']) : 0;
+        $id_barang   = intval($data['id_barang'] ?? 0);
+        $kode_barang = trim($data['kode_barang'] ?? '');
+        $nama_barang = trim($data['nama_barang'] ?? '');
+        $stok_awal   = max(0, intval(preg_replace('/[^0-9]/', '', $data['stok_awal'] ?? '0')));
         $harga_pokok = floatval(preg_replace('/[^0-9]/', '', $data['harga_pokok'] ?? '0'));
-        $keterangan = trim($data['keterangan'] ?? '');
+        $harga_jual  = floatval(preg_replace('/[^0-9]/', '', $data['harga_jual'] ?? '0'));
+        $keterangan  = trim($data['keterangan'] ?? '');
         if (empty($keterangan)) {
             $keterangan = 'Saldo Awal per 30 Oktober 2026';
         }
         $total_nilai = $stok_awal * $harga_pokok;
 
-        if ($id_barang <= 0) {
-            return ['status' => false, 'message' => 'Pilih barang terlebih dahulu.'];
+        if ($id <= 0 && empty($nama_barang) && $id_barang <= 0) {
+            return ['status' => false, 'message' => 'Nama barang wajib diisi.'];
         }
-
-        if ($id > 0) {
-            // Update
-            $sql = "UPDATE saldo_awal_barang 
-                    SET id_barang = :id_barang, stok_awal = :stok, harga_pokok = :harga, 
-                        total_nilai = :total, keterangan = :ket 
-                    WHERE id = :id";
-            $this->db->query($sql);
-            $this->db->bind('id', $id);
-        } else {
-            // Insert
-            $sql = "INSERT INTO saldo_awal_barang (id_barang, stok_awal, harga_pokok, total_nilai, keterangan) 
-                    VALUES (:id_barang, :stok, :harga, :total, :ket)";
-            $this->db->query($sql);
-        }
-
-        $this->db->bind('id_barang', $id_barang);
-        $this->db->bind('stok', $stok_awal);
-        $this->db->bind('harga', $harga_pokok);
-        $this->db->bind('total', $total_nilai);
-        $this->db->bind('ket', $keterangan);
 
         try {
+            if ($id > 0) {
+                // Ambil data lama agar sinkron dengan tabel master barang
+                $this->db->query("SELECT id_barang, stok_awal FROM saldo_awal_barang WHERE id = :id LIMIT 1");
+                $this->db->bind('id', $id);
+                $oldSab = $this->db->single();
+                if (!$oldSab) {
+                    return ['status' => false, 'message' => 'Data saldo awal barang tidak ditemukan.'];
+                }
+
+                $id_barang = intval($oldSab['id_barang']);
+                $selisihStok = $stok_awal - intval($oldSab['stok_awal']);
+
+                // Perbarui data barang terkait jika nama diisi
+                if (!empty($nama_barang)) {
+                    $setHargaJual = $harga_jual > 0 ? ", harga_jual = :hjual" : "";
+                    $setKode = !empty($kode_barang) ? ", kode_barang = :kode" : "";
+                    $this->db->query("UPDATE barang 
+                                      SET nama_barang = :nama, harga_beli = :hbeli, 
+                                          stok = GREATEST(0, stok + :selisih){$setHargaJual}{$setKode}
+                                      WHERE id_barang = :id_barang");
+                    $this->db->bind('nama', $nama_barang);
+                    $this->db->bind('hbeli', (int) $harga_pokok);
+                    $this->db->bind('selisih', $selisihStok);
+                    if ($harga_jual > 0) {
+                        $this->db->bind('hjual', (int) $harga_jual);
+                    }
+                    if (!empty($kode_barang)) {
+                        $this->db->bind('kode', $kode_barang);
+                    }
+                    $this->db->bind('id_barang', $id_barang);
+                    $this->db->execute();
+                }
+
+                // Update saldo_awal_barang
+                $sql = "UPDATE saldo_awal_barang 
+                        SET id_barang = :id_barang, stok_awal = :stok, harga_pokok = :harga, 
+                            total_nilai = :total, keterangan = :ket 
+                        WHERE id = :id";
+                $this->db->query($sql);
+                $this->db->bind('id', $id);
+            } else {
+                // Tambah langsung seperti input master / penerimaan supplier
+                if ($id_barang <= 0 && !empty($nama_barang)) {
+                    $this->db->query("SELECT id_barang, harga_jual FROM barang WHERE LOWER(TRIM(nama_barang)) = LOWER(TRIM(:nama)) LIMIT 1");
+                    $this->db->bind('nama', $nama_barang);
+                    $existingBrg = $this->db->single();
+
+                    if ($existingBrg) {
+                        $id_barang = intval($existingBrg['id_barang']);
+                        $setHargaJual = $harga_jual > 0 ? ", harga_jual = :hjual" : "";
+                        $this->db->query("UPDATE barang 
+                                          SET harga_beli = :hbeli, stok = stok + :stok{$setHargaJual}
+                                          WHERE id_barang = :id_barang");
+                        $this->db->bind('hbeli', (int) $harga_pokok);
+                        $this->db->bind('stok', $stok_awal);
+                        if ($harga_jual > 0) {
+                            $this->db->bind('hjual', (int) $harga_jual);
+                        }
+                        $this->db->bind('id_barang', $id_barang);
+                        $this->db->execute();
+                    } else {
+                        if (empty($kode_barang)) {
+                            $kode_barang = $this->generateKodeBarangOtomatis();
+                        }
+                        $this->db->query("INSERT INTO barang (kode_barang, barcode, nama_barang, foto, harga_beli, harga_jual, harga_diskon, stok) 
+                                          VALUES (:kode, NULL, :nama, NULL, :hbeli, :hjual, 0, :stok)");
+                        $this->db->bind('kode', $kode_barang);
+                        $this->db->bind('nama', $nama_barang);
+                        $this->db->bind('hbeli', (int) $harga_pokok);
+                        $this->db->bind('hjual', (int) $harga_jual);
+                        $this->db->bind('stok', $stok_awal);
+                        $this->db->execute();
+                        $id_barang = intval($this->db->lastInsertId());
+                    }
+                }
+
+                // Insert saldo_awal_barang
+                $sql = "INSERT INTO saldo_awal_barang (id_barang, stok_awal, harga_pokok, total_nilai, keterangan) 
+                        VALUES (:id_barang, :stok, :harga, :total, :ket)";
+                $this->db->query($sql);
+            }
+
+            $this->db->bind('id_barang', $id_barang);
+            $this->db->bind('stok', $stok_awal);
+            $this->db->bind('harga', $harga_pokok);
+            $this->db->bind('total', $total_nilai);
+            $this->db->bind('ket', $keterangan);
+
             $this->db->execute();
             // Otomatis sinkronkan total ke akun 104 COA
             $this->sinkronkanKeCoa();
@@ -215,21 +410,28 @@ class Saldoawal_model {
         $jatuh_tempo    = !empty($data['jatuh_tempo']) ? trim($data['jatuh_tempo']) : null;
         $jumlah_piutang = floatval(preg_replace('/[^0-9]/', '', $data['jumlah_piutang'] ?? '0'));
         $keterangan     = trim($data['keterangan'] ?? '');
+        $barangData     = $this->parseSelectedSaldoBarang($data, 'jual');
 
-        if (empty($nama_konsumen) || empty($no_faktur)) {
-            return ['status' => false, 'message' => 'Nama konsumen dan nomor faktur wajib diisi.'];
+        if ($jumlah_piutang <= 0 && $barangData['total_harga'] > 0) {
+            $jumlah_piutang = floatval($barangData['total_harga']);
+        }
+
+        if (empty($nama_konsumen)) {
+            return ['status' => false, 'message' => 'Nama konsumen wajib diisi.'];
         }
 
         if ($id > 0) {
             $sql = "UPDATE saldo_awal_piutang 
                     SET nama_konsumen = :nama, no_faktur = :faktur, tgl_faktur = :tgl, 
-                        jatuh_tempo = :jt, jumlah_piutang = :jml, keterangan = :ket 
+                        jatuh_tempo = :jt, jumlah_piutang = :jml, 
+                        detail_barang = :detail_barang, items_json = :items_json,
+                        keterangan = :ket 
                     WHERE id = :id";
             $this->db->query($sql);
             $this->db->bind('id', $id);
         } else {
-            $sql = "INSERT INTO saldo_awal_piutang (nama_konsumen, no_faktur, tgl_faktur, jatuh_tempo, jumlah_piutang, keterangan) 
-                    VALUES (:nama, :faktur, :tgl, :jt, :jml, :ket)";
+            $sql = "INSERT INTO saldo_awal_piutang (nama_konsumen, no_faktur, tgl_faktur, jatuh_tempo, jumlah_piutang, detail_barang, items_json, keterangan) 
+                    VALUES (:nama, :faktur, :tgl, :jt, :jml, :detail_barang, :items_json, :ket)";
             $this->db->query($sql);
         }
 
@@ -238,6 +440,8 @@ class Saldoawal_model {
         $this->db->bind('tgl', $tgl_faktur);
         $this->db->bind('jt', $jatuh_tempo);
         $this->db->bind('jml', $jumlah_piutang);
+        $this->db->bind('detail_barang', $barangData['detail_barang']);
+        $this->db->bind('items_json', $barangData['items_json']);
         $this->db->bind('ket', $keterangan);
 
         try {
@@ -323,20 +527,28 @@ class Saldoawal_model {
             }
         }
 
-        if (empty($nama_supplier) || empty($no_faktur)) {
-            return ['status' => false, 'message' => 'Nama supplier dan nomor faktur wajib diisi.'];
+        if (empty($nama_supplier)) {
+            return ['status' => false, 'message' => 'Nama supplier wajib diisi.'];
+        }
+
+        $barangData = $this->parseSelectedSaldoBarang($data, 'hpp');
+
+        if ($jumlah_utang <= 0 && $barangData['total_harga'] > 0) {
+            $jumlah_utang = floatval($barangData['total_harga']);
         }
 
         if ($id > 0) {
             $sql = "UPDATE saldo_awal_utang 
                     SET id_supplier = :id_sup, nama_supplier = :nama, no_faktur = :faktur, 
-                        tgl_faktur = :tgl, jatuh_tempo = :jt, jumlah_utang = :jml, keterangan = :ket 
+                        tgl_faktur = :tgl, jatuh_tempo = :jt, jumlah_utang = :jml, 
+                        detail_barang = :detail_barang, items_json = :items_json,
+                        keterangan = :ket 
                     WHERE id = :id";
             $this->db->query($sql);
             $this->db->bind('id', $id);
         } else {
-            $sql = "INSERT INTO saldo_awal_utang (id_supplier, nama_supplier, no_faktur, tgl_faktur, jatuh_tempo, jumlah_utang, keterangan) 
-                    VALUES (:id_sup, :nama, :faktur, :tgl, :jt, :jml, :ket)";
+            $sql = "INSERT INTO saldo_awal_utang (id_supplier, nama_supplier, no_faktur, tgl_faktur, jatuh_tempo, jumlah_utang, detail_barang, items_json, keterangan) 
+                    VALUES (:id_sup, :nama, :faktur, :tgl, :jt, :jml, :detail_barang, :items_json, :ket)";
             $this->db->query($sql);
         }
 
@@ -346,6 +558,8 @@ class Saldoawal_model {
         $this->db->bind('tgl', $tgl_faktur);
         $this->db->bind('jt', $jatuh_tempo);
         $this->db->bind('jml', $jumlah_utang);
+        $this->db->bind('detail_barang', $barangData['detail_barang']);
+        $this->db->bind('items_json', $barangData['items_json']);
         $this->db->bind('ket', $keterangan);
 
         try {

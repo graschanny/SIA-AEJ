@@ -27,6 +27,10 @@ class Barang_model
         $harga_diskon = !empty($data['harga_diskon']) && is_numeric($data['harga_diskon']) ? max(0, min(2000000000, (int) $data['harga_diskon'])) : 0;
         $foto = !empty($data['foto']) ? $data['foto'] : null;
         $barcode = !empty($data['barcode']) ? trim($data['barcode']) : null;
+        $kode_barang = trim($data['kode_barang'] ?? '');
+        if ($kode_barang === '') {
+            $kode_barang = $this->generateKodeBarang();
+        }
 
         $query = "INSERT INTO barang 
                     (kode_barang, barcode, nama_barang, foto, harga_beli, harga_jual, harga_diskon, stok) 
@@ -36,7 +40,7 @@ class Barang_model
         $this->db->query($query);
 
         // Bind semua data
-        $this->db->bind('kode_barang', $data['kode_barang']);
+        $this->db->bind('kode_barang', $kode_barang);
         $this->db->bind('barcode', $barcode);
         $this->db->bind('nama_barang', $data['nama_barang']);
         $this->db->bind('foto', $foto);
@@ -119,6 +123,8 @@ class Barang_model
 
     public function ubahDataBarang($data)
     {
+        $kode_barang = trim($data['kode_barang'] ?? '');
+        $kode_barang = $kode_barang !== '' ? $kode_barang : null;
         $barcode = !empty($data['barcode']) ? trim($data['barcode']) : null;
         $stok = isset($data['stok']) && is_numeric($data['stok']) ? max(0, min(10000000, (int) $data['stok'])) : 0;
         $harga_beli = isset($data['harga_beli']) && is_numeric($data['harga_beli']) ? max(0, min(2000000000, (int) $data['harga_beli'])) : 0;
@@ -152,7 +158,7 @@ class Barang_model
         $this->db->query($query);
 
         // Bind semua data ke query
-        $this->db->bind('kode_barang', $data['kode_barang']);
+        $this->db->bind('kode_barang', $kode_barang);
         $this->db->bind('barcode', $barcode);
         $this->db->bind('nama_barang', $data['nama_barang']);
         if (isset($data['foto'])) {
@@ -347,27 +353,27 @@ class Barang_model
         if ($saldoAwal && floatval($saldoAwal['stok_awal']) > 0) {
             $tglAwal = !empty($saldoAwal['created_at']) ? date('Y-m-d', strtotime($saldoAwal['created_at'])) : '2026-10-30';
             $allEntries[] = [
-                'id_detail'     => 'sa_' . $saldoAwal['id'],
+                'id_detail' => 'sa_' . $saldoAwal['id'],
                 'id_penerimaan' => null,
-                'no_faktur'     => 'SALDO-AWAL',
-                'tanggal'       => $tglAwal,
+                'no_faktur' => 'SALDO-AWAL',
+                'tanggal' => $tglAwal,
                 'nama_supplier' => 'Saldo / Stok Awal Toko',
-                'jumlah'        => floatval($saldoAwal['stok_awal']),
-                'harga_beli'    => floatval($saldoAwal['harga_pokok']),
-                'subtotal'      => floatval($saldoAwal['total_nilai'] ?: ($saldoAwal['stok_awal'] * $saldoAwal['harga_pokok'])),
+                'jumlah' => floatval($saldoAwal['stok_awal']),
+                'harga_beli' => floatval($saldoAwal['harga_pokok']),
+                'subtotal' => floatval($saldoAwal['total_nilai'] ?: ($saldoAwal['stok_awal'] * $saldoAwal['harga_pokok'])),
                 'is_saldo_awal' => true
             ];
         } elseif (empty($raw) && floatval($barang['harga_beli']) > 0) {
             // Jika belum ada penerimaan supplier sama sekali, tampilkan input awal master barang
             $allEntries[] = [
-                'id_detail'     => 'master_init',
+                'id_detail' => 'master_init',
                 'id_penerimaan' => null,
-                'no_faktur'     => 'INPUT-AWAL',
-                'tanggal'       => date('Y-m-d'),
+                'no_faktur' => 'INPUT-AWAL',
+                'tanggal' => date('Y-m-d'),
                 'nama_supplier' => 'Input Master Barang Awal',
-                'jumlah'        => floatval($barang['stok']),
-                'harga_beli'    => floatval($barang['harga_beli']),
-                'subtotal'      => floatval($barang['stok'] * $barang['harga_beli']),
+                'jumlah' => floatval($barang['stok']),
+                'harga_beli' => floatval($barang['harga_beli']),
+                'subtotal' => floatval($barang['stok'] * $barang['harga_beli']),
                 'is_saldo_awal' => true
             ];
         }
@@ -375,14 +381,14 @@ class Barang_model
         // Masukkan riwayat penerimaan supplier berikutnya
         foreach ($raw as $r) {
             $allEntries[] = [
-                'id_detail'     => $r['id_detail'],
+                'id_detail' => $r['id_detail'],
                 'id_penerimaan' => $r['id_penerimaan'],
-                'no_faktur'     => !empty($r['no_faktur']) ? $r['no_faktur'] : ('FAK-' . $r['id_penerimaan']),
-                'tanggal'       => $r['tanggal'],
+                'no_faktur' => !empty($r['no_faktur']) ? $r['no_faktur'] : ('FAK-' . $r['id_penerimaan']),
+                'tanggal' => $r['tanggal'],
                 'nama_supplier' => $r['nama_supplier'],
-                'jumlah'        => floatval($r['jumlah']),
-                'harga_beli'    => floatval($r['harga_beli']),
-                'subtotal'      => floatval($r['subtotal'] ?? ($r['jumlah'] * $r['harga_beli'])),
+                'jumlah' => floatval($r['jumlah']),
+                'harga_beli' => floatval($r['harga_beli']),
+                'subtotal' => floatval($r['subtotal'] ?? ($r['jumlah'] * $r['harga_beli'])),
                 'is_saldo_awal' => false
             ];
         }
@@ -415,8 +421,8 @@ class Barang_model
             }
 
             $riwayat[] = array_merge($r, [
-                'selisih'     => $selisih,
-                'persen'      => $persen,
+                'selisih' => $selisih,
+                'persen' => $persen,
                 'status_tren' => $statusTren
             ]);
         }
@@ -445,25 +451,25 @@ class Barang_model
 
         return [
             'barang' => [
-                'id_barang'    => $barang['id_barang'],
-                'kode_barang'  => $barang['kode_barang'],
-                'barcode'      => $barang['barcode'],
-                'nama_barang'  => $barang['nama_barang'],
-                'stok'         => $barang['stok'],
+                'id_barang' => $barang['id_barang'],
+                'kode_barang' => $barang['kode_barang'],
+                'barcode' => $barang['barcode'],
+                'nama_barang' => $barang['nama_barang'],
+                'stok' => $barang['stok'],
                 'harga_master' => floatval($barang['harga_beli']),
-                'harga_jual'   => floatval($barang['harga_jual'])
+                'harga_jual' => floatval($barang['harga_jual'])
             ],
             'ringkasan' => [
-                'total_faktur'         => count($raw),
-                'total_riwayat'        => $count,
-                'total_qty'            => $totalQty,
-                'total_nilai'          => $totalNilai,
-                'harga_master'         => floatval($barang['harga_beli']),
-                'harga_rata_rata'      => $hargaRataRata,
-                'harga_terakhir'       => $hargaTerakhir,
-                'harga_sebelumnya'     => $hargaSebelumnya,
-                'selisih_terakhir'     => $selisihTerakhir,
-                'persen_terakhir'      => $persenTerakhir,
+                'total_faktur' => count($raw),
+                'total_riwayat' => $count,
+                'total_qty' => $totalQty,
+                'total_nilai' => $totalNilai,
+                'harga_master' => floatval($barang['harga_beli']),
+                'harga_rata_rata' => $hargaRataRata,
+                'harga_terakhir' => $hargaTerakhir,
+                'harga_sebelumnya' => $hargaSebelumnya,
+                'selisih_terakhir' => $selisihTerakhir,
+                'persen_terakhir' => $persenTerakhir,
                 'status_tren_terakhir' => $statusTrenTerakhir
             ],
             'riwayat' => $riwayatDesc

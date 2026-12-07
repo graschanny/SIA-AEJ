@@ -45,7 +45,7 @@ class Piutang_model
                     SELECT 
                         sap.id AS id_referensi,
                         'saldo_awal' AS sumber,
-                        sap.no_faktur,
+                        COALESCE(NULLIF(sap.no_faktur, ''), '-') AS no_faktur,
                         sap.tgl_faktur AS tanggal,
                         sap.jatuh_tempo,
                         sap.nama_konsumen AS nama_pelanggan,
@@ -55,7 +55,7 @@ class Piutang_model
                         GREATEST(0, (sap.jumlah_piutang - sap.total_dibayar)) AS sisa_piutang,
                         sap.status_piutang,
                         sap.keterangan,
-                        sap.keterangan AS barang_dijual,
+                        COALESCE(NULLIF(sap.detail_barang, ''), NULLIF(sap.keterangan, ''), '-') AS barang_dijual,
                         DATEDIFF(sap.jatuh_tempo, CURDATE()) AS sisa_hari_tempo
                     FROM saldo_awal_piutang sap
                 ) AS q
@@ -166,14 +166,18 @@ class Piutang_model
     public function getPiutangById($id, $sumber = 'penjualan')
     {
         if ($sumber === 'saldo_awal') {
-            $this->db->query("SELECT id AS id_referensi, 'saldo_awal' AS sumber, no_faktur, tgl_faktur AS tanggal, jatuh_tempo, 
+            $this->db->query("SELECT id AS id_referensi, 'saldo_awal' AS sumber, COALESCE(NULLIF(no_faktur, ''), '-') AS no_faktur, tgl_faktur AS tanggal, jatuh_tempo, 
                                      nama_konsumen AS nama_pelanggan, no_telp, jumlah_piutang AS total_piutang, total_dibayar, 
-                                     GREATEST(0, (jumlah_piutang - total_dibayar)) AS sisa_piutang, status_piutang, keterangan 
+                                     GREATEST(0, (jumlah_piutang - total_dibayar)) AS sisa_piutang, status_piutang, keterangan,
+                                     COALESCE(NULLIF(detail_barang, ''), NULLIF(keterangan, ''), '-') AS barang_dijual
                               FROM saldo_awal_piutang WHERE id = :id LIMIT 1");
         } else {
             $this->db->query("SELECT id_penjualan AS id_referensi, 'penjualan' AS sumber, no_nota AS no_faktur, tanggal, jatuh_tempo, 
                                      nama_pelanggan, no_telp, total_harga AS total_piutang, total_dibayar, 
-                                     GREATEST(0, (total_harga - total_dibayar)) AS sisa_piutang, status_piutang, keterangan_piutang AS keterangan 
+                                     GREATEST(0, (total_harga - total_dibayar)) AS sisa_piutang, status_piutang, keterangan_piutang AS keterangan,
+                                     (SELECT GROUP_CONCAT(CONCAT(b.nama_barang, ' (', dp.jumlah, ')') SEPARATOR ', ')
+                                      FROM detail_penjualan dp JOIN barang b ON dp.id_barang = b.id_barang
+                                      WHERE dp.id_penjualan = penjualan.id_penjualan) AS barang_dijual
                               FROM penjualan WHERE id_penjualan = :id LIMIT 1");
         }
         $this->db->bind('id', $id);
@@ -336,7 +340,7 @@ class Piutang_model
                         WHEN pp.id_penjualan IS NOT NULL THEN 'penjualan'
                         ELSE 'saldo_awal'
                     END AS sumber,
-                    COALESCE(pj.no_nota, sap.no_faktur, '-') AS no_faktur,
+                    COALESCE(NULLIF(pj.no_nota, ''), NULLIF(sap.no_faktur, ''), '-') AS no_faktur,
                     COALESCE(pj.nama_pelanggan, sap.nama_konsumen, 'Pelanggan Umum') AS nama_pelanggan,
                     COALESCE(pj.no_telp, sap.no_telp, '-') AS no_telp,
                     COALESCE(pj.total_harga, sap.jumlah_piutang, 0) AS total_piutang,
@@ -344,7 +348,8 @@ class Piutang_model
                         (SELECT GROUP_CONCAT(CONCAT(b.nama_barang, ' (', dp.jumlah, ')') SEPARATOR ', ')
                          FROM detail_penjualan dp JOIN barang b ON dp.id_barang = b.id_barang
                          WHERE dp.id_penjualan = pj.id_penjualan),
-                        sap.keterangan,
+                        NULLIF(sap.detail_barang, ''),
+                        NULLIF(sap.keterangan, ''),
                         '-'
                     ) AS barang_dijual,
                     SUM(pp.jumlah_bayar) OVER (

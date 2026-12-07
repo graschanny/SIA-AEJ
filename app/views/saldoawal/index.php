@@ -256,6 +256,9 @@
                                                 <button type="button" class="btn btn-sm btn-outline-warning btn-edit-barang"
                                                         data-id="<?= $sb['id'] ?>"
                                                         data-idbarang="<?= $sb['id_barang'] ?>"
+                                                        data-kode="<?= htmlspecialchars($sb['kode_barang']) ?>"
+                                                        data-nama="<?= htmlspecialchars($sb['nama_barang']) ?>"
+                                                        data-hargajual="<?= (int)($sb['harga_jual'] ?? 0) ?>"
                                                         data-stok="<?= (int)$sb['stok_awal'] ?>"
                                                         data-harga="<?= (int)$sb['harga_pokok'] ?>"
                                                         data-ket="<?= htmlspecialchars($sb['keterangan'] ?? '') ?>"
@@ -310,10 +313,11 @@
                             <tr>
                                 <th style="width: 50px;" class="text-center">NO</th>
                                 <th>NAMA KONSUMEN / PELANGGAN</th>
-                                <th style="width: 170px;">NO. FAKTUR LAMPAU</th>
-                                <th style="width: 120px;" class="text-center">TGL FAKTUR</th>
-                                <th style="width: 120px;" class="text-center">JATUH TEMPO</th>
-                                <th style="width: 180px;" class="text-end">SISA PIUTANG (RP)</th>
+                                <th style="width: 150px;">NO. FAKTUR LAMPAU</th>
+                                <th>DETAIL BARANG</th>
+                                <th style="width: 110px;" class="text-center">TGL FAKTUR</th>
+                                <th style="width: 110px;" class="text-center">JATUH TEMPO</th>
+                                <th style="width: 160px;" class="text-end">SISA PIUTANG (RP)</th>
                                 <th>KETERANGAN</th>
                                 <th style="width: 100px;" class="text-center">AKSI</th>
                             </tr>
@@ -321,7 +325,7 @@
                         <tbody>
                             <?php if (empty($data['saldo_piutang'])) : ?>
                                 <tr>
-                                    <td colspan="8" class="text-center py-4 text-muted">
+                                    <td colspan="9" class="text-center py-4 text-muted">
                                         <em>Belum ada rincian saldo awal piutang konsumen. Klik tombol "Tambah Saldo Awal Piutang" untuk menginput.</em>
                                     </td>
                                 </tr>
@@ -333,7 +337,18 @@
                                             <i class="fas fa-user text-secondary me-1"></i><?= htmlspecialchars($sp['nama_konsumen']) ?>
                                         </td>
                                         <td>
-                                            <span class="badge bg-light text-dark border font-monospace"><?= htmlspecialchars($sp['no_faktur']) ?></span>
+                                            <?php if (!empty($sp['no_faktur'])) : ?>
+                                                <span class="badge bg-light text-dark border font-monospace"><?= htmlspecialchars($sp['no_faktur']) ?></span>
+                                            <?php else : ?>
+                                                <span class="text-muted">-</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($sp['detail_barang'])) : ?>
+                                                <small class="text-dark fw-semibold"><i class="fas fa-box-open text-info me-1"></i><?= htmlspecialchars($sp['detail_barang']) ?></small>
+                                            <?php else : ?>
+                                                <span class="text-muted">-</span>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="text-center font-monospace" style="font-size:0.84rem;">
                                             <?= date('d/m/Y', strtotime($sp['tgl_faktur'])) ?>
@@ -354,13 +369,14 @@
                                                         data-tgl="<?= $sp['tgl_faktur'] ?>"
                                                         data-jt="<?= $sp['jatuh_tempo'] ?>"
                                                         data-jml="<?= (int)$sp['jumlah_piutang'] ?>"
+                                                        data-items="<?= htmlspecialchars($sp['items_json'] ?? '[]', ENT_QUOTES) ?>"
                                                         data-ket="<?= htmlspecialchars($sp['keterangan'] ?? '') ?>"
                                                         title="Edit">
                                                     <i class="fas fa-edit"></i>
                                                 </button>
                                                 <a href="<?= BASEURL ?>/saldoawal/hapusPiutang/<?= $sp['id'] ?>" 
                                                    class="btn btn-sm btn-outline-danger"
-                                                   onclick="return confirm('Hapus saldo awal piutang faktur <?= htmlspecialchars($sp['no_faktur']) ?>?');"
+                                                   onclick="return confirm('Hapus saldo awal piutang <?= htmlspecialchars(!empty($sp['no_faktur']) ? 'faktur ' . $sp['no_faktur'] : $sp['nama_konsumen']) ?>?');"
                                                    title="Hapus">
                                                     <i class="fas fa-trash"></i>
                                                 </a>
@@ -372,7 +388,7 @@
                         </tbody>
                         <tfoot class="table-light">
                             <tr class="fw-bold">
-                                <td colspan="5" class="text-center text-uppercase">TOTAL SALDO AWAL PIUTANG DAGANG (AKUN 103)</td>
+                                <td colspan="6" class="text-center text-uppercase">TOTAL SALDO AWAL PIUTANG DAGANG (AKUN 103)</td>
                                 <td class="text-end font-monospace text-info fs-6">
                                     Rp <?= number_format($data['total_piutang'], 0, ',', '.') ?>
                                 </td>
@@ -408,10 +424,11 @@
                             <tr>
                                 <th style="width: 50px;" class="text-center">NO</th>
                                 <th>NAMA SUPPLIER</th>
-                                <th style="width: 180px;">NO. FAKTUR PEMBELIAN</th>
-                                <th style="width: 120px;" class="text-center">TGL FAKTUR</th>
-                                <th style="width: 120px;" class="text-center">JATUH TEMPO</th>
-                                <th style="width: 180px;" class="text-end">SISA UTANG (RP)</th>
+                                <th style="width: 150px;">NO. FAKTUR PEMBELIAN</th>
+                                <th>DETAIL BARANG</th>
+                                <th style="width: 110px;" class="text-center">TGL FAKTUR</th>
+                                <th style="width: 110px;" class="text-center">JATUH TEMPO</th>
+                                <th style="width: 160px;" class="text-end">SISA UTANG (RP)</th>
                                 <th>KETERANGAN</th>
                                 <th style="width: 100px;" class="text-center">AKSI</th>
                             </tr>
@@ -419,7 +436,7 @@
                         <tbody>
                             <?php if (empty($data['saldo_utang'])) : ?>
                                 <tr>
-                                    <td colspan="8" class="text-center py-4 text-muted">
+                                    <td colspan="9" class="text-center py-4 text-muted">
                                         <em>Belum ada rincian saldo awal utang supplier. Klik tombol "Tambah Saldo Awal Utang" untuk menginput.</em>
                                     </td>
                                 </tr>
@@ -431,7 +448,18 @@
                                             <i class="fas fa-truck-loading text-secondary me-1"></i><?= htmlspecialchars($su['nama_supplier']) ?>
                                         </td>
                                         <td>
-                                            <span class="badge bg-light text-dark border font-monospace"><?= htmlspecialchars($su['no_faktur']) ?></span>
+                                            <?php if (!empty($su['no_faktur'])) : ?>
+                                                <span class="badge bg-light text-dark border font-monospace"><?= htmlspecialchars($su['no_faktur']) ?></span>
+                                            <?php else : ?>
+                                                <span class="text-muted">-</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($su['detail_barang'])) : ?>
+                                                <small class="text-dark fw-semibold"><i class="fas fa-box-open text-warning me-1"></i><?= htmlspecialchars($su['detail_barang']) ?></small>
+                                            <?php else : ?>
+                                                <span class="text-muted">-</span>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="text-center font-monospace" style="font-size:0.84rem;">
                                             <?= date('d/m/Y', strtotime($su['tgl_faktur'])) ?>
@@ -453,13 +481,14 @@
                                                         data-tgl="<?= $su['tgl_faktur'] ?>"
                                                         data-jt="<?= $su['jatuh_tempo'] ?>"
                                                         data-jml="<?= (int)$su['jumlah_utang'] ?>"
+                                                        data-items="<?= htmlspecialchars($su['items_json'] ?? '[]', ENT_QUOTES) ?>"
                                                         data-ket="<?= htmlspecialchars($su['keterangan'] ?? '') ?>"
                                                         title="Edit">
                                                     <i class="fas fa-edit"></i>
                                                 </button>
                                                 <a href="<?= BASEURL ?>/saldoawal/hapusUtang/<?= $su['id'] ?>" 
                                                    class="btn btn-sm btn-outline-danger"
-                                                   onclick="return confirm('Hapus saldo awal utang faktur <?= htmlspecialchars($su['no_faktur']) ?>?');"
+                                                   onclick="return confirm('Hapus saldo awal utang <?= htmlspecialchars(!empty($su['no_faktur']) ? 'faktur ' . $su['no_faktur'] : $su['nama_supplier']) ?>?');"
                                                    title="Hapus">
                                                     <i class="fas fa-trash"></i>
                                                 </a>
@@ -471,7 +500,7 @@
                         </tbody>
                         <tfoot class="table-light">
                             <tr class="fw-bold">
-                                <td colspan="5" class="text-center text-uppercase">TOTAL SALDO AWAL UTANG DAGANG (AKUN 201)</td>
+                                <td colspan="6" class="text-center text-uppercase">TOTAL SALDO AWAL UTANG DAGANG (AKUN 201)</td>
                                 <td class="text-end font-monospace text-dark fs-6" style="background:#fffbeb;">
                                     Rp <?= number_format($data['total_utang'], 0, ',', '.') ?>
                                 </td>
@@ -501,17 +530,17 @@
             <form action="<?= BASEURL ?>/saldoawal/simpanBarang" method="POST">
                 <div class="modal-body p-4">
                     <input type="hidden" name="id" id="barang_id" value="0">
+                    <input type="hidden" name="id_barang" id="barang_id_barang" value="0">
                     
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold small text-secondary">Pilih Barang dari Master *</label>
-                        <select name="id_barang" id="barang_id_barang" class="form-select rounded-3" required>
-                            <option value="">-- Pilih Barang --</option>
-                            <?php foreach ($data['master_barang'] as $mb) : ?>
-                                <option value="<?= $mb['id_barang'] ?>" data-harga="<?= (int)$mb['harga_beli'] ?>">
-                                    [<?= htmlspecialchars($mb['kode_barang']) ?>] <?= htmlspecialchars($mb['nama_barang']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label fw-semibold small text-secondary">Kode Barang</label>
+                            <input type="text" name="kode_barang" id="barang_kode" class="form-control rounded-3 font-monospace" placeholder="Auto (BRG...)">
+                        </div>
+                        <div class="col-8">
+                            <label class="form-label fw-semibold small text-secondary">Nama Barang *</label>
+                            <input type="text" name="nama_barang" id="barang_nama" class="form-control rounded-3" placeholder="Contoh: Lampu LED Philips 9W" required>
+                        </div>
                     </div>
 
                     <div class="row g-2 mb-3">
@@ -525,6 +554,11 @@
                         </div>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small text-secondary">Harga Jual (Rp) <span class="text-muted fw-normal">(Opsional)</span></label>
+                        <input type="text" inputmode="numeric" name="harga_jual" id="barang_harga_jual" class="form-control rounded-3 format-rupiah" placeholder="Contoh: 55.000">
+                    </div>
+
                     <div class="mb-3 p-3 rounded-3 bg-light border">
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="text-secondary fw-semibold">Estimasi Total Nilai Awal:</small>
@@ -536,7 +570,7 @@
                         <label class="form-label fw-semibold small text-secondary">Keterangan</label>
                         <input type="text" name="keterangan" id="barang_keterangan" class="form-control rounded-3" value="Saldo Awal per 30 Oktober 2026">
                         <small class="text-muted d-block mt-1" style="font-size:0.75rem;">
-                            <i class="fas fa-info-circle me-1"></i>Hanya input barang yang merupakan persediaan per cut-off 30 Oktober 2026. Barang baru yang dibeli setelah 30 Oktober dicatat lewat menu Penerimaan Supplier.
+                            <i class="fas fa-info-circle me-1"></i>Barang yang diinput otomatis terdaftar di katalog Master Barang dan menjadi pilihan rincian barang untuk Saldo Awal Piutang/Utang.
                         </small>
                     </div>
                 </div>
@@ -561,7 +595,7 @@
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form action="<?= BASEURL ?>/saldoawal/simpanPiutang" method="POST">
+            <form action="<?= BASEURL ?>/saldoawal/simpanPiutang" method="POST" id="formSaldoPiutang">
                 <div class="modal-body p-4">
                     <input type="hidden" name="id" id="piutang_id" value="0">
                     
@@ -572,12 +606,52 @@
 
                     <div class="row g-2 mb-3">
                         <div class="col-6">
-                            <label class="form-label fw-semibold small text-secondary">Nomor Faktur Lampau *</label>
-                            <input type="text" name="no_faktur" id="piutang_faktur" class="form-control rounded-3" placeholder="INV-20260610-01" required>
+                            <label class="form-label fw-semibold small text-secondary">Nomor Faktur Lampau <span class="text-muted fw-normal">(Opsional)</span></label>
+                            <input type="text" name="no_faktur" id="piutang_faktur" class="form-control rounded-3" placeholder="Kosongkan jika tidak ada">
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-semibold small text-secondary">Sisa Piutang (Rp) *</label>
                             <input type="text" inputmode="numeric" name="jumlah_piutang" id="piutang_jumlah" class="form-control rounded-3 format-rupiah" placeholder="1.500.000" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 p-3 rounded-3 bg-light border">
+                        <label class="form-label fw-semibold small text-secondary mb-2">
+                            <i class="fas fa-boxes-stacked text-info me-1"></i>Pilih Barang dari Saldo Awal Persediaan <span class="text-muted fw-normal">(Opsional)</span>
+                        </label>
+                        <?php if (empty($data['saldo_barang'])) : ?>
+                            <div class="small text-muted fst-italic">
+                                Belum ada data barang di Tab 1 (Saldo Awal Persediaan). Tambahkan barang di Tab 1 terlebih dahulu untuk memilih rincian barang.
+                            </div>
+                        <?php else : ?>
+                            <div class="row g-2 align-items-center mb-2">
+                                <div class="col-7">
+                                    <select id="piutang_picker_barang" class="form-select form-select-sm rounded-3">
+                                        <option value="">-- Pilih Barang Persediaan --</option>
+                                        <?php foreach ($data['saldo_barang'] as $sb) : ?>
+                                            <option value="<?= $sb['id_barang'] ?>"
+                                                    data-kode="<?= htmlspecialchars($sb['kode_barang']) ?>"
+                                                    data-nama="<?= htmlspecialchars($sb['nama_barang']) ?>"
+                                                    data-harga="<?= (int)($sb['harga_jual'] ?? 0) ?>">
+                                                [<?= htmlspecialchars($sb['kode_barang']) ?>] <?= htmlspecialchars($sb['nama_barang']) ?> — Jual: Rp <?= number_format($sb['harga_jual'] ?? 0, 0, ',', '.') ?> (Stok: <?= number_format($sb['stok_awal']) ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-3">
+                                    <input type="text" inputmode="numeric" id="piutang_picker_qty" class="form-control form-control-sm rounded-3 text-center format-angka" value="1" placeholder="Qty">
+                                </div>
+                                <div class="col-2 d-grid">
+                                    <button type="button" id="piutang_btn_add_barang" class="btn btn-sm btn-info text-white rounded-3" title="Tambah Barang">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <div id="piutang_selected_items" class="d-flex flex-column gap-1 mt-1"></div>
+                        <div id="piutang_items_total_bar" class="d-none justify-content-between align-items-center mt-2 pt-2 border-top small">
+                            <span class="text-secondary fw-semibold">Total Harga Jual Barang:</span>
+                            <span class="fw-bold font-monospace text-info" id="piutang_items_total_text">Rp 0</span>
                         </div>
                     </div>
 
@@ -618,7 +692,7 @@
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form action="<?= BASEURL ?>/saldoawal/simpanUtang" method="POST">
+            <form action="<?= BASEURL ?>/saldoawal/simpanUtang" method="POST" id="formSaldoUtang">
                 <div class="modal-body p-4">
                     <input type="hidden" name="id" id="utang_id" value="0">
                     
@@ -640,12 +714,52 @@
 
                     <div class="row g-2 mb-3">
                         <div class="col-6">
-                            <label class="form-label fw-semibold small text-secondary">Nomor Faktur Lampau *</label>
-                            <input type="text" name="no_faktur" id="utang_faktur" class="form-control rounded-3" placeholder="FP-SUP-20260610-01" required>
+                            <label class="form-label fw-semibold small text-secondary">Nomor Faktur Lampau <span class="text-muted fw-normal">(Opsional)</span></label>
+                            <input type="text" name="no_faktur" id="utang_faktur" class="form-control rounded-3" placeholder="Kosongkan jika tidak ada">
                         </div>
                         <div class="col-6">
                             <label class="form-label fw-semibold small text-secondary">Sisa Utang (Rp) *</label>
                             <input type="text" inputmode="numeric" name="jumlah_utang" id="utang_jumlah" class="form-control rounded-3 format-rupiah" placeholder="3.500.000" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 p-3 rounded-3 bg-light border">
+                        <label class="form-label fw-semibold small text-secondary mb-2">
+                            <i class="fas fa-boxes-stacked text-warning me-1"></i>Pilih Barang dari Saldo Awal Persediaan <span class="text-muted fw-normal">(Opsional)</span>
+                        </label>
+                        <?php if (empty($data['saldo_barang'])) : ?>
+                            <div class="small text-muted fst-italic">
+                                Belum ada data barang di Tab 1 (Saldo Awal Persediaan). Tambahkan barang di Tab 1 terlebih dahulu untuk memilih rincian barang.
+                            </div>
+                        <?php else : ?>
+                            <div class="row g-2 align-items-center mb-2">
+                                <div class="col-7">
+                                    <select id="utang_picker_barang" class="form-select form-select-sm rounded-3">
+                                        <option value="">-- Pilih Barang Persediaan --</option>
+                                        <?php foreach ($data['saldo_barang'] as $sb) : ?>
+                                            <option value="<?= $sb['id_barang'] ?>"
+                                                    data-kode="<?= htmlspecialchars($sb['kode_barang']) ?>"
+                                                    data-nama="<?= htmlspecialchars($sb['nama_barang']) ?>"
+                                                    data-harga="<?= (int)$sb['harga_pokok'] ?>">
+                                                [<?= htmlspecialchars($sb['kode_barang']) ?>] <?= htmlspecialchars($sb['nama_barang']) ?> — HPP: Rp <?= number_format($sb['harga_pokok'], 0, ',', '.') ?> (Stok: <?= number_format($sb['stok_awal']) ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="col-3">
+                                    <input type="text" inputmode="numeric" id="utang_picker_qty" class="form-control form-control-sm rounded-3 text-center format-angka" value="1" placeholder="Qty">
+                                </div>
+                                <div class="col-2 d-grid">
+                                    <button type="button" id="utang_btn_add_barang" class="btn btn-sm btn-warning text-dark rounded-3" title="Tambah Barang">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <div id="utang_selected_items" class="d-flex flex-column gap-1 mt-1"></div>
+                        <div id="utang_items_total_bar" class="d-none justify-content-between align-items-center mt-2 pt-2 border-top small">
+                            <span class="text-secondary fw-semibold">Total Harga HPP Barang:</span>
+                            <span class="fw-bold font-monospace text-dark" id="utang_items_total_text">Rp 0</span>
                         </div>
                     </div>
 
@@ -680,23 +794,14 @@ document.addEventListener('DOMContentLoaded', function() {
     // Helper: format angka dengan pemisah ribuan titik (1.000.000)
     function formatRupiah(val) {
         if (val === undefined || val === null || val === '') return '';
-        var str = val.toString().trim();
-        // Tangani format desimal database seperti "1000000.00" agar tidak bertambah 2 nol
-        if (/^\d+\.\d+$/.test(str)) {
-            str = Math.round(parseFloat(str)).toString();
-        }
-        var clean = str.replace(/[^0-9]/g, '');
+        var clean = val.toString().replace(/[^0-9]/g, '');
         if (!clean) return '';
         return parseInt(clean, 10).toLocaleString('id-ID');
     }
 
     function cleanNumber(val) {
-        if (!val) return 0;
-        var str = val.toString().trim();
-        if (/^\d+\.\d+$/.test(str)) {
-            str = Math.round(parseFloat(str)).toString();
-        }
-        var clean = str.replace(/[^0-9]/g, '');
+        if (val === undefined || val === null || val === '') return 0;
+        var clean = val.toString().replace(/[^0-9]/g, '');
         return parseInt(clean, 10) || 0;
     }
 
@@ -712,7 +817,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const inputStok = document.getElementById('barang_stok');
     const inputHarga = document.getElementById('barang_harga');
     const previewTotal = document.getElementById('barang_total_preview');
-    const selectBarang = document.getElementById('barang_id_barang');
 
     function hitungPreview() {
         const stok = cleanNumber(inputStok.value);
@@ -726,16 +830,187 @@ document.addEventListener('DOMContentLoaded', function() {
         inputHarga.addEventListener('input', hitungPreview);
     }
 
-    if (selectBarang) {
-        selectBarang.addEventListener('change', function() {
-            const opt = selectBarang.options[selectBarang.selectedIndex];
-            const hrg = opt.getAttribute('data-harga');
-            if (hrg && parseFloat(hrg) > 0) {
-                inputHarga.value = formatRupiah(hrg);
-                hitungPreview();
+    // Helper: Widget multi-item barang dari Saldo Awal Persediaan untuk Piutang & Utang
+    function createBarangPicker(prefix, formId, amountInputId) {
+        const selectEl = document.getElementById(prefix + '_picker_barang');
+        const qtyEl = document.getElementById(prefix + '_picker_qty');
+        const btnAddEl = document.getElementById(prefix + '_btn_add_barang');
+        const containerEl = document.getElementById(prefix + '_selected_items');
+        const totalBarEl = document.getElementById(prefix + '_items_total_bar');
+        const totalTextEl = document.getElementById(prefix + '_items_total_text');
+        const amountEl = document.getElementById(amountInputId);
+        const formEl = document.getElementById(formId);
+        let items = [];
+
+        function getOptionHarga(idBarang) {
+            if (!selectEl) return 0;
+            for (let i = 0; i < selectEl.options.length; i++) {
+                if (parseInt(selectEl.options[i].value, 10) === idBarang) {
+                    return parseInt(selectEl.options[i].getAttribute('data-harga') || '0', 10) || 0;
+                }
             }
-        });
+            return 0;
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function updateTotalSummary(syncAmount) {
+            const total = items.reduce(function(sum, it) {
+                return sum + (it.qty * it.harga);
+            }, 0);
+
+            if (totalBarEl && totalTextEl) {
+                if (items.length > 0) {
+                    totalBarEl.classList.remove('d-none');
+                    totalBarEl.classList.add('d-flex');
+                    totalTextEl.textContent = 'Rp ' + total.toLocaleString('id-ID');
+                } else {
+                    totalBarEl.classList.add('d-none');
+                    totalBarEl.classList.remove('d-flex');
+                    totalTextEl.textContent = 'Rp 0';
+                }
+            }
+
+            if (syncAmount && amountEl) {
+                amountEl.value = items.length > 0 ? (total > 0 ? formatRupiah(total) : '0') : '';
+            }
+        }
+
+        function render(syncAmount) {
+            if (!containerEl) return;
+            containerEl.innerHTML = '';
+            items.forEach(function(item, idx) {
+                const subtotal = item.qty * item.harga;
+                const row = document.createElement('div');
+                row.className = 'd-flex align-items-center justify-content-between bg-white border rounded-3 px-2 py-1 gap-2';
+
+                const labelWrap = document.createElement('div');
+                labelWrap.className = 'small text-dark text-truncate';
+                const prefixKode = item.kode_barang ? '[' + escapeHtml(item.kode_barang) + '] ' : '';
+                labelWrap.innerHTML = '<span class="fw-semibold">' + prefixKode + escapeHtml(item.nama_barang) + '</span>' +
+                    ' <span class="text-muted">(' + item.qty + ' × Rp ' + item.harga.toLocaleString('id-ID') + ')</span>';
+
+                const rightWrap = document.createElement('div');
+                rightWrap.className = 'd-flex align-items-center gap-2 flex-shrink-0';
+
+                const subBadge = document.createElement('span');
+                subBadge.className = 'small font-monospace fw-bold text-dark';
+                subBadge.textContent = 'Rp ' + subtotal.toLocaleString('id-ID');
+
+                const hidId = document.createElement('input');
+                hidId.type = 'hidden';
+                hidId.name = 'items_id_barang[]';
+                hidId.value = item.id_barang;
+
+                const hidQty = document.createElement('input');
+                hidQty.type = 'hidden';
+                hidQty.name = 'items_qty[]';
+                hidQty.value = item.qty;
+
+                const btnDel = document.createElement('button');
+                btnDel.type = 'button';
+                btnDel.className = 'btn btn-sm btn-link text-danger p-0 px-1 text-decoration-none';
+                btnDel.innerHTML = '<i class="fas fa-times"></i>';
+                btnDel.title = 'Hapus barang';
+                btnDel.addEventListener('click', function() {
+                    items.splice(idx, 1);
+                    render(true);
+                });
+
+                rightWrap.appendChild(subBadge);
+                rightWrap.appendChild(hidId);
+                rightWrap.appendChild(hidQty);
+                rightWrap.appendChild(btnDel);
+                row.appendChild(labelWrap);
+                row.appendChild(rightWrap);
+                containerEl.appendChild(row);
+            });
+            updateTotalSummary(syncAmount);
+        }
+
+        function addFromPicker() {
+            if (!selectEl || !selectEl.value) return false;
+            const opt = selectEl.options[selectEl.selectedIndex];
+            const idBarang = parseInt(selectEl.value, 10);
+            const kode = opt.getAttribute('data-kode') || '';
+            const nama = opt.getAttribute('data-nama') || opt.text.trim();
+            const harga = parseInt(opt.getAttribute('data-harga') || '0', 10) || 0;
+            const qty = Math.max(1, cleanNumber(qtyEl ? qtyEl.value : '1'));
+
+            const existing = items.find(function(x) { return x.id_barang === idBarang; });
+            if (existing) {
+                existing.qty += qty;
+                existing.harga = harga;
+            } else {
+                items.push({ id_barang: idBarang, kode_barang: kode, nama_barang: nama, qty: qty, harga: harga });
+            }
+            selectEl.value = '';
+            if (qtyEl) qtyEl.value = '1';
+            render(true);
+            return true;
+        }
+
+        if (btnAddEl) {
+            btnAddEl.addEventListener('click', function() {
+                if (!addFromPicker() && selectEl) {
+                    selectEl.focus();
+                }
+            });
+        }
+
+        if (formEl) {
+            formEl.addEventListener('submit', function() {
+                // Otomatis sertakan barang yang masih dipilih di dropdown jika belum menekan +
+                if (selectEl && selectEl.value) {
+                    addFromPicker();
+                }
+            });
+        }
+
+        return {
+            clear: function() {
+                items = [];
+                if (selectEl) selectEl.value = '';
+                if (qtyEl) qtyEl.value = '1';
+                render(false);
+            },
+            setItems: function(rawJson) {
+                items = [];
+                try {
+                    const parsed = typeof rawJson === 'string' ? JSON.parse(rawJson || '[]') : (rawJson || []);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(function(it) {
+                            if (it && it.id_barang) {
+                                const idBrg = parseInt(it.id_barang, 10);
+                                const harga = (it.harga !== undefined && it.harga !== null)
+                                    ? (parseInt(it.harga, 10) || 0)
+                                    : getOptionHarga(idBrg);
+                                items.push({
+                                    id_barang: idBrg,
+                                    kode_barang: it.kode_barang || '',
+                                    nama_barang: it.nama_barang || '',
+                                    qty: Math.max(1, parseInt(it.qty || 1, 10)),
+                                    harga: harga
+                                });
+                            }
+                        });
+                    }
+                } catch (e) {
+                    items = [];
+                }
+                render(false);
+            }
+        };
     }
+
+    const piutangPicker = createBarangPicker('piutang', 'formSaldoPiutang', 'piutang_jumlah');
+    const utangPicker = createBarangPicker('utang', 'formSaldoUtang', 'utang_jumlah');
 
     // 2. Select master supplier auto-fill
     const selSup = document.getElementById('select_supplier');
@@ -758,7 +1033,12 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.addEventListener('click', function() {
             document.getElementById('titleModalBarang').innerHTML = '<i class="fas fa-edit text-warning me-2"></i>Edit Saldo Awal Barang';
             document.getElementById('barang_id').value = btn.getAttribute('data-id');
-            document.getElementById('barang_id_barang').value = btn.getAttribute('data-idbarang');
+            document.getElementById('barang_id_barang').value = btn.getAttribute('data-idbarang') || '0';
+            document.getElementById('barang_kode').value = btn.getAttribute('data-kode') || '';
+            document.getElementById('barang_nama').value = btn.getAttribute('data-nama') || '';
+            document.getElementById('barang_harga_jual').value = parseInt(btn.getAttribute('data-hargajual') || '0', 10) > 0
+                ? formatRupiah(btn.getAttribute('data-hargajual'))
+                : '';
             document.getElementById('barang_stok').value = formatRupiah(btn.getAttribute('data-stok'));
             document.getElementById('barang_harga').value = formatRupiah(btn.getAttribute('data-harga'));
             document.getElementById('barang_keterangan').value = btn.getAttribute('data-ket');
@@ -779,6 +1059,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('piutang_jt').value = btn.getAttribute('data-jt') || '';
             document.getElementById('piutang_jumlah').value = formatRupiah(btn.getAttribute('data-jml'));
             document.getElementById('piutang_keterangan').value = btn.getAttribute('data-ket');
+            piutangPicker.setItems(btn.getAttribute('data-items') || '[]');
             const modal = new bootstrap.Modal(document.getElementById('modalTambahPiutang'));
             modal.show();
         });
@@ -796,6 +1077,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('utang_jt').value = btn.getAttribute('data-jt') || '';
             document.getElementById('utang_jumlah').value = formatRupiah(btn.getAttribute('data-jml'));
             document.getElementById('utang_keterangan').value = btn.getAttribute('data-ket');
+            utangPicker.setItems(btn.getAttribute('data-items') || '[]');
             const modal = new bootstrap.Modal(document.getElementById('modalTambahUtang'));
             modal.show();
         });
@@ -807,7 +1089,10 @@ document.addEventListener('DOMContentLoaded', function() {
         modalBarangEl.addEventListener('hidden.bs.modal', function() {
             document.getElementById('titleModalBarang').innerHTML = '<i class="fas fa-boxes-stacked text-primary me-2"></i>Input Saldo Awal Persediaan Barang';
             document.getElementById('barang_id').value = '0';
-            document.getElementById('barang_id_barang').value = '';
+            document.getElementById('barang_id_barang').value = '0';
+            document.getElementById('barang_kode').value = '';
+            document.getElementById('barang_nama').value = '';
+            document.getElementById('barang_harga_jual').value = '';
             document.getElementById('barang_stok').value = '';
             document.getElementById('barang_harga').value = '';
             document.getElementById('barang_keterangan').value = 'Saldo Awal per 30 Oktober 2026';
@@ -824,6 +1109,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('piutang_faktur').value = '';
             document.getElementById('piutang_jumlah').value = '';
             document.getElementById('piutang_keterangan').value = '';
+            piutangPicker.clear();
         });
     }
 
@@ -837,6 +1123,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('utang_faktur').value = '';
             document.getElementById('utang_jumlah').value = '';
             document.getElementById('utang_keterangan').value = '';
+            utangPicker.clear();
         });
     }
 });
