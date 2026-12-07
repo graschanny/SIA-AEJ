@@ -252,7 +252,11 @@ $isGrandBalanced = (abs($grandDebet - $grandKredit) < 0.01);
                         } elseif (str_starts_with($nb, 'ADJ-')) {
                             $tipeCls = 'badge-penyesuaian';   $tipeIcon = 'fa-sliders';             $tipeTxt = 'Penyesuaian Stok';
                         } elseif (str_starts_with($nb, 'RCV-')) {
-                            $tipeCls = 'badge-penerimaan';    $tipeIcon = 'fa-truck-ramp-box';      $tipeTxt = 'Penerimaan Barang';
+                            if (stripos($j['keterangan_gabung'] ?? '', 'Piutang') !== false) {
+                                $tipeCls = 'badge-penjualan';     $tipeIcon = 'fa-hand-holding-dollar'; $tipeTxt = 'Penerimaan Piutang';
+                            } else {
+                                $tipeCls = 'badge-penerimaan';    $tipeIcon = 'fa-truck-ramp-box';      $tipeTxt = 'Penerimaan Barang';
+                            }
                         } else {
                             $tipeCls = 'badge-penerimaan';    $tipeIcon = 'fa-truck-ramp-box';      $tipeTxt = 'Pembelian/Penerimaan';
                         }
