@@ -47,11 +47,12 @@ class Pembayaran extends Controller
                 $ext = pathinfo($_FILES['bukti_bayar']['name'], PATHINFO_EXTENSION);
                 $namaFileBukti = 'BAYAR_' . time() . '_' . rand(100, 999) . '.' . $ext;
 
-                // Buat folder otomatis jika belum ada
-                if (!is_dir('public/img/bukti_bayar')) {
-                    mkdir('public/img/bukti_bayar', 0777, true);
+                // Buat folder otomatis jika belum ada (path absolut ke public/img/bukti_bayar)
+                $targetDir = __DIR__ . '/../../public/img/bukti_bayar/';
+                if (!is_dir($targetDir)) {
+                    mkdir($targetDir, 0777, true);
                 }
-                move_uploaded_file($_FILES['bukti_bayar']['tmp_name'], 'public/img/bukti_bayar/' . $namaFileBukti);
+                move_uploaded_file($_FILES['bukti_bayar']['tmp_name'], $targetDir . $namaFileBukti);
             }
 
             if ($this->model('Pembayaran_model')->simpanPembayaran($_POST, $namaFileBukti) > 0) {
@@ -60,6 +61,9 @@ class Pembayaran extends Controller
                 exit;
             }
         }
+        $redirect = !empty($_POST['redirect']) ? trim($_POST['redirect']) : 'pembayaran?tab=tagihan';
+        header('Location: ' . BASEURL . '/' . ltrim($redirect, '/'));
+        exit;
     }
 
     public function getRiwayat()

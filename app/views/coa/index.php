@@ -497,7 +497,7 @@
                         </label>
                         <div class="input-group">
                             <span class="input-group-text bg-light text-muted fw-bold">Rp</span>
-                            <input type="number" step="0.01" min="0" class="form-control" id="saldo_awal" name="saldo_awal" placeholder="0" value="0">
+                            <input type="text" inputmode="numeric" class="form-control text-end fw-semibold format-ribuan-coa" id="saldo_awal" name="saldo_awal" placeholder="0" value="0" autocomplete="off">
                         </div>
                         <div class="form-text" style="font-size: 0.75rem;">
                             Untuk mencatat saldo awal akun saat sistem pertama kali digunakan.
@@ -598,7 +598,7 @@
                         </label>
                         <div class="input-group">
                             <span class="input-group-text bg-light text-muted fw-bold">Rp</span>
-                            <input type="number" step="0.01" min="0" class="form-control" id="edit_saldo_awal" name="saldo_awal" placeholder="0">
+                            <input type="text" inputmode="numeric" class="form-control text-end fw-semibold format-ribuan-coa" id="edit_saldo_awal" name="saldo_awal" placeholder="0" autocomplete="off">
                         </div>
                     </div>
 
@@ -651,6 +651,17 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    function formatRibuanCoa(val) {
+        const clean = (val || '').toString().replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+        return clean ? clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    }
+
+    document.querySelectorAll('.format-ribuan-coa').forEach(el => {
+        el.addEventListener('input', function() {
+            this.value = formatRibuanCoa(this.value);
+        });
+    });
+
     // 2. Modal Edit Populator
     const modalEditEl = document.getElementById('modalEditCoa');
     const editModal = new bootstrap.Modal(modalEditEl);
@@ -669,7 +680,8 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('edit_nama_akun').value = nama;
             document.getElementById('edit_kelompok_akun').value = kelompok;
             document.getElementById('edit_saldo_normal').value = normal;
-            document.getElementById('edit_saldo_awal').value = awal || '0';
+            const awalNum = Math.round(parseFloat(awal) || 0);
+            document.getElementById('edit_saldo_awal').value = awalNum > 0 ? formatRibuanCoa(String(awalNum)) : '0';
             document.getElementById('edit_keterangan').value = ket || '';
 
             editModal.show();

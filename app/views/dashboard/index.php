@@ -58,58 +58,21 @@
         justify-content: center;
         font-size: 1.25rem;
     }
+
+    /* Tampilan Rapat & Compact untuk Tabel Tagihan Jatuh Tempo Dashboard */
+    #tableTagihanTempo th, #tableTagihanTempo td {
+        padding-top: 0.42rem !important;
+        padding-bottom: 0.42rem !important;
+        vertical-align: middle;
+    }
+    #tableTagihanTempo thead th {
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
 </style>
 
 <div class="container-fluid px-3 mt-3">
     <?php $role = $_SESSION['role'] ?? ''; ?>
-
-    <?php if ($role === 'kasir'): ?>
-        <!-- HEADER HERO: KASIR WELCOME BANNER -->
-        <div class="p-4 mb-4 text-white shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-3"
-            style="background: linear-gradient(135deg, #047857 0%, #064e3b 100%); border-radius: 16px;">
-            <div>
-                <div class="d-flex align-items-center gap-2 mb-1">
-                    <span class="badge bg-white bg-opacity-20 px-2.5 py-1 rounded-pill small fw-semibold text-white">
-                        <i class="fas fa-cash-register me-1"></i> Modul Kasir & POS
-                    </span>
-                    <h4 class="fw-bold mb-0 text-white">Halo, <?= htmlspecialchars($_SESSION['username'] ?? 'Kasir'); ?> 👋
-                    </h4>
-                </div>
-                <p class="text-white-50 mb-0 small">
-                    Selamat bertugas! Pantau transaksi harian, operasikan mesin kasir, dan kelola aktivitas shift kasir Anda
-                    di sini.
-                </p>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <a href="<?= BASEURL; ?>/penjualan"
-                    class="btn btn-warning text-dark fw-bold rounded-pill px-3 py-2 shadow-sm">
-                    <i class="fas fa-cart-shopping me-1"></i> Buka Kasir (POS)
-                </a>
-            </div>
-        </div>
-<?php elseif ($role === 'gudang'): ?>
-    <!-- HEADER HERO: GUDANG WELCOME BANNER -->
-    <div class="p-4 mb-4 text-white shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-3"
-        style="background: linear-gradient(135deg, #3730a3 0%, #1e1b4b 100%); border-radius: 16px;">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge bg-white bg-opacity-20 px-2.5 py-1 rounded-pill small fw-semibold text-white">
-                    <i class="fas fa-boxes-stacked me-1"></i> Modul Pengadaan & Inventaris Gudang
-                </span>
-                <h4 class="fw-bold mb-0 text-white">Halo, <?= htmlspecialchars($_SESSION['username'] ?? 'Staf Gudang'); ?>
-                    📦</h4>
-            </div>
-            <p class="text-white-50 mb-0 small">
-                Monitoring persediaan fisik toko, alarm stok kritis, dan pencatatan penerimaan barang masuk dari supplier.
-            </p>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="<?= BASEURL; ?>/penerimaan" class="btn btn-primary fw-bold rounded-pill px-3 py-2 shadow-sm">
-                <i class="fas fa-truck-ramp-box me-1"></i> Input Penerimaan
-            </a>
-        </div>
-    </div>
-<?php endif; ?>
 
     <!-- ZONA 1: FINANCIAL KPI CARDS -->
     <div class="row g-3 mb-4">
@@ -519,8 +482,8 @@
                         <i class="fas fa-clock-rotate-left fs-6"></i>
                     </span>
                     <div>
-                        <h5 class="fw-bold text-dark mb-0">Riwayat Aktivitas Terakhir Kasir</h5>
-                        <small class="text-muted">Daftar transaksi penjualan terbaru yang diproses di sistem</small>
+                        <h5 class="fw-bold text-dark mb-0">Riwayat 5 Aktivitas Terakhir Kasir</h5>
+                        <small class="text-muted">Daftar 5 transaksi penjualan terbaru yang diproses di sistem</small>
                     </div>
                 </div>
                 <a href="<?= BASEURL; ?>/penjualan/laporan"
@@ -558,10 +521,12 @@
                             </thead>
                             <tbody>
                                 <?php $no = 1;
-                                foreach ($data['transaksi_terakhir'] as $trx): ?>
+                                $transaksi_5 = array_slice($data['transaksi_terakhir'] ?? [], 0, 5);
+                                foreach ($transaksi_5 as $trx): ?>
                                     <?php
                                     $metode = strtolower(trim($trx['metode_pembayaran'] ?? 'tunai'));
-                                    $is_tunai = ($metode === 'tunai' || strpos($metode, 'cash') !== false);
+                                    $is_piutang = (strpos($metode, 'piutang') !== false || strpos($metode, 'kredit') !== false || strpos($metode, 'tempo') !== false);
+                                    $is_tunai = !$is_piutang && ($metode === 'tunai' || strpos($metode, 'cash') !== false);
                                     ?>
                                     <tr>
                                         <td class="text-center ps-4 fw-semibold text-muted"><?= $no++; ?></td>
@@ -588,7 +553,23 @@
                                             </small>
                                         </td>
                                         <td class="text-center">
-                                            <?php if ($is_tunai): ?>
+                                            <?php if ($is_piutang): ?>
+                                                <?php
+                                                    $dpNomDash = floatval($trx['nominal_dp'] ?? 0);
+                                                    $dpMetDash = strtolower(trim($trx['metode_dp'] ?? ''));
+                                                    $isDpQrisDash = ($dpNomDash > 0 && (strpos($dpMetDash, 'qris') !== false || strpos($dpMetDash, 'midtrans') !== false || strpos($dpMetDash, 'transfer') !== false));
+                                                ?>
+                                                <span class="badge bg-warning bg-opacity-15 text-warning-emphasis border border-warning border-opacity-25 rounded-pill px-2.5 py-1 font-monospace">
+                                                    <i class="fas fa-hand-holding-dollar me-1"></i>Piutang
+                                                </span>
+                                                <small class="d-block text-muted mt-0.5" style="font-size: 0.72rem;">
+                                                    <?php if ($dpNomDash > 0): ?>
+                                                        DP: Rp <?= number_format($dpNomDash, 0, ',', '.'); ?> (<?= $isDpQrisDash ? 'QRIS' : 'Tunai'; ?>)
+                                                    <?php else: ?>
+                                                        Tanpa DP
+                                                    <?php endif; ?>
+                                                </small>
+                                            <?php elseif ($is_tunai): ?>
                                                 <span
                                                     class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2.5 py-1 font-monospace">
                                                     <i class="fas fa-money-bill-wave me-1"></i>Tunai
@@ -860,7 +841,7 @@
         </div>
     <?php endif; ?>
 
-    <!-- ZONA 1.5: DAFTAR TAGIHAN JATUH TEMPO & MENDEKATI TEMPO (ADMIN ONLY) -->
+    <!-- ZONA 1.5: DAFTAR TAGIHAN JATUH TEMPO (50%) & INSIGHT PERTUMBUHAN BISNIS (50%) (ADMIN ONLY) -->
     <?php if ($role == 'admin'): ?>
         <?php
         $tagihan_warning = $data['jatuh_tempo_warning'] ?? [];
@@ -869,67 +850,78 @@
             $total_nominal_warning += $tw['sisa_tagihan'];
         }
         $total_items_warning = count($tagihan_warning);
+
+        $pertumbuhan = $data['pertumbuhan_bisnis'] ?? null;
+        if ($pertumbuhan) {
+            $omsetBulanIni = $pertumbuhan['bulan_ini']['omset'] ?? 0;
+            $labaBulanIni = $pertumbuhan['bulan_ini']['laba'] ?? 0;
+            $omsetTrend = $pertumbuhan['pertumbuhan']['omset'] ?? 0;
+            $labaTrend = $pertumbuhan['pertumbuhan']['laba'] ?? 0;
+            $omsetTrendClass = $omsetTrend >= 0 ? 'text-success' : 'text-danger';
+            $omsetTrendIcon = $omsetTrend >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
+            $labaTrendClass = $labaTrend >= 0 ? 'text-success' : 'text-danger';
+            $labaTrendIcon = $labaTrend >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
+        }
         ?>
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm" style="border-radius: 16px; overflow: hidden;">
+        <div class="row g-3 mb-4 align-items-stretch">
+            <!-- 1. Kolom Kiri: Tabel Tagihan Jatuh Tempo & Mendekati Tempo -->
+            <div class="col-xl-5 col-lg-5 col-12">
+                <div class="card border-0 shadow-sm h-100" style="border-radius: 16px; overflow: hidden;">
                     <div
-                        class="card-header bg-white border-bottom border-light-subtle py-2.5 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <div class="d-flex align-items-center gap-3">
+                        class="card-header bg-white border-bottom border-light-subtle py-2.5 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
                             <div
                                 class="icon-shape <?= !empty($tagihan_warning) ? 'bg-danger bg-opacity-10 text-danger' : 'bg-success bg-opacity-10 text-success'; ?> rounded-3"
-                                style="width: 38px; height: 38px; font-size: 1rem;">
+                                style="width: 32px; height: 32px; font-size: 0.85rem;">
                                 <i
                                     class="fas <?= !empty($tagihan_warning) ? 'fa-calendar-xmark' : 'fa-calendar-check'; ?>"></i>
                             </div>
                             <div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <h6 class="fw-bold text-dark mb-0">Tagihan Jatuh Tempo & Mendekati Tempo</h6>
+                                <div class="d-flex align-items-center gap-1.5">
+                                    <h6 class="fw-bold text-dark mb-0" style="font-size: 0.88rem;">Tagihan Jatuh Tempo</h6>
                                     <?php if (!empty($tagihan_warning)): ?>
                                         <span
-                                            class="badge bg-danger rounded-pill px-2.5 py-0.5 small" style="font-size: 0.75rem;"><?= $total_items_warning; ?>
-                                            Faktur Perlu Perhatian</span>
+                                            class="badge bg-danger rounded-pill px-2 py-0.5" style="font-size: 0.68rem;"><?= $total_items_warning; ?>
+                                            Faktur</span>
                                     <?php else: ?>
-                                        <span class="badge bg-success rounded-pill px-2.5 py-0.5 small" style="font-size: 0.75rem;">Aman</span>
+                                        <span class="badge bg-success rounded-pill px-2 py-0.5" style="font-size: 0.68rem;">Aman</span>
                                     <?php endif; ?>
                                 </div>
-                                <small class="text-muted" style="font-size: 0.78rem;">Faktur supplier belum lunas yang telah lewat atau akan jatuh tempo dalam 14 hari.</small>
+                                <small class="text-muted" style="font-size: 0.72rem;">Faktur supplier lewat / &le; 14 hari</small>
                             </div>
                         </div>
-                        <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-2">
                             <?php if (!empty($tagihan_warning)): ?>
-                                <div class="text-end d-none d-md-block">
-                                    <small class="text-muted d-block" style="font-size: 0.72rem;">Total Tagihan Kritis:</small>
-                                    <span class="fw-bold text-danger fs-6">Rp
+                                <div class="text-end d-none d-sm-block">
+                                    <small class="text-muted d-block" style="font-size: 0.68rem; line-height: 1;">Total Kritis:</small>
+                                    <span class="fw-bold text-danger" style="font-size: 0.82rem;">Rp
                                         <?= number_format($total_nominal_warning, 0, ',', '.'); ?></span>
                                 </div>
                             <?php endif; ?>
                             <a href="<?= BASEURL; ?>/pembayaran"
-                                class="btn btn-primary rounded-pill px-3 py-1.5 fw-semibold shadow-sm small" style="font-size: 0.82rem;">
-                                <i class="fas fa-wallet me-1"></i> Kelola di Menu Pembayaran
+                                class="btn btn-outline-primary rounded-pill px-2.5 py-1 fw-semibold shadow-sm small" style="font-size: 0.75rem;">
+                                <i class="fas fa-wallet me-1"></i> Kelola
                             </a>
                         </div>
                     </div>
 
                     <?php if (empty($tagihan_warning)): ?>
                         <div class="card-body p-4 text-center text-muted">
-                            <i class="fas fa-check-circle fs-2 text-success opacity-75 mb-2 d-block"></i>
-                            <h6 class="fw-bold text-dark mb-1">Semua Tagihan Supplier Terkendali</h6>
-                            <small class="text-muted">Tidak ada tagihan supplier yang lewat jatuh tempo atau mendekati batas
-                                waktu
-                                dalam 14 hari ini.</small>
+                            <i class="fas fa-check-circle fs-3 text-success opacity-75 mb-2 d-block"></i>
+                            <h6 class="fw-bold text-dark mb-1 small">Semua Tagihan Terkendali</h6>
+                            <small class="text-muted" style="font-size: 0.75rem;">Tidak ada tagihan supplier yang lewat jatuh tempo atau mendekati batas waktu dalam 14 hari ini.</small>
                         </div>
                     <?php else: ?>
                         <div class="table-responsive">
                             <table class="table table-hover align-middle mb-0" id="tableTagihanTempo">
                                 <thead class="table-light text-secondary"
-                                    style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">
+                                    style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px;">
                                     <tr>
-                                        <th scope="col" class="text-center ps-4 py-2" style="width: 45px;">No</th>
-                                        <th scope="col" class="py-2">Supplier</th>
-                                        <th scope="col" class="py-2">Jatuh Tempo</th>
-                                        <th scope="col" class="text-end py-2">Sisa Tagihan</th>
-                                        <th scope="col" class="text-center pe-4 py-2" style="width: 110px;">Aksi</th>
+                                        <th scope="col" class="text-center ps-3 py-2" style="width: 38px;">No</th>
+                                        <th scope="col" class="py-2" style="width: 34%;">Supplier</th>
+                                        <th scope="col" class="text-center py-2" style="width: 25%;">Jatuh Tempo</th>
+                                        <th scope="col" class="text-end py-2" style="width: 25%;">Sisa Tagihan</th>
+                                        <th scope="col" class="text-center pe-3 py-2" style="width: 16%; min-width: 70px;">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -940,32 +932,32 @@
                                         $is_overdue = $sisa_hari < 0;
                                         ?>
                                         <tr class="tempo-row <?= $is_overdue ? 'bg-danger bg-opacity-10' : ''; ?>">
-                                            <td class="text-center ps-4 fw-bold text-muted py-2" style="font-size: 0.85rem;"><?= $no++; ?></td>
+                                            <td class="text-center ps-3 fw-bold text-muted py-2" style="font-size: 0.85rem;"><?= $no++; ?></td>
                                             <td class="py-2">
                                                 <div class="fw-bold text-dark lh-sm" style="font-size: 0.88rem;"><?= htmlspecialchars($row['nama_supplier']); ?></div>
                                                 <?php if (!empty($row['no_telp_supplier'])): ?>
-                                                    <small class="text-muted d-block" style="font-size: 0.74rem;">
+                                                    <small class="text-muted d-block mt-0.5" style="font-size: 0.74rem;">
                                                         <i class="fas fa-phone-alt me-1 text-success"></i><?= htmlspecialchars($row['no_telp_supplier']); ?>
                                                     </small>
                                                 <?php endif; ?>
                                             </td>
-                                            <td class="fw-bold py-2 <?= $is_overdue ? 'text-danger' : 'text-dark'; ?>" style="font-size: 0.88rem;">
+                                            <td class="text-center fw-bold py-2 <?= $is_overdue ? 'text-danger' : 'text-dark'; ?>" style="font-size: 0.88rem;">
                                                 <?= date('d/m/Y', strtotime($row['jatuh_tempo'])); ?>
                                                 <?php if ($is_overdue): ?>
                                                     <span class="badge rounded-circle bg-danger p-0 ms-1 d-inline-flex align-items-center justify-content-center shadow-sm"
-                                                          style="width: 10px; height: 10px; cursor: pointer; vertical-align: middle;" 
+                                                          style="width: 9px; height: 9px; cursor: pointer; vertical-align: middle;" 
                                                           data-bs-toggle="tooltip" data-bs-placement="top" 
                                                           title="<?= abs($sisa_hari); ?> hari"
                                                           onclick="alert('Telat <?= abs($sisa_hari); ?> hari')">
                                                     </span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td class="text-end fw-bold text-danger py-2" style="font-size: 0.9rem;">
+                                            <td class="text-end fw-bold text-danger py-2" style="font-size: 0.88rem;">
                                                 Rp <?= number_format($row['sisa_tagihan'], 0, ',', '.'); ?>
                                             </td>
-                                            <td class="text-center pe-4 py-2">
+                                            <td class="text-center pe-3 py-2">
                                                 <button type="button" 
-                                                        class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold btn-modal-bayar-tempo shadow-sm"
+                                                        class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-semibold btn-modal-bayar-tempo shadow-sm"
                                                         data-id="<?= $row['id_referensi'] ?? $row['id_penerimaan']; ?>"
                                                         data-sumber="<?= $row['sumber'] ?? 'penerimaan'; ?>"
                                                         data-faktur="<?= htmlspecialchars($row['no_faktur']) ?: ('FAK-' . ($row['id_referensi'] ?? $row['id_penerimaan'])); ?>"
@@ -973,8 +965,8 @@
                                                         data-sisa="<?= round(floatval($row['sisa_tagihan'])); ?>"
                                                         data-bs-toggle="modal" 
                                                         data-bs-target="#modalBayarSupplierDashboard"
-                                                        style="font-size: 0.8rem;">
-                                                    <i class="fas fa-hand-holding-dollar me-1"></i> Bayar
+                                                        style="font-size: 0.78rem;">
+                                                    <i class="fas fa-hand-holding-dollar me-0.5"></i> Bayar
                                                 </button>
                                             </td>
                                         </tr>
@@ -984,8 +976,8 @@
                         </div>
 
                         <!-- PAGINASI PER 5 BARIS -->
-                        <div class="card-footer bg-white border-top border-light-subtle py-2 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <small class="text-muted" id="tempoPageInfo" style="font-size: 0.78rem;">
+                        <div class="card-footer bg-white border-top border-light-subtle py-1.5 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <small class="text-muted" id="tempoPageInfo" style="font-size: 0.74rem;">
                                 Menampilkan 1-5 dari <?= $total_items_warning; ?> tagihan
                             </small>
                             <nav aria-label="Navigasi Halaman Tagihan">
@@ -997,81 +989,185 @@
                     <?php endif; ?>
                 </div>
             </div>
-        </div>
-    <?php endif; ?>
 
-    <!-- ZONA 1.6: INSIGHT PERTUMBUHAN BISNIS (ADMIN ONLY) -->
-    <?php if ($role == 'admin' && isset($data['pertumbuhan_bisnis'])): ?>
-        <?php
-        $pertumbuhan = $data['pertumbuhan_bisnis'];
-
-        $omsetBulanIni = $pertumbuhan['bulan_ini']['omset'];
-        $labaBulanIni = $pertumbuhan['bulan_ini']['laba'];
-
-        $omsetTrend = $pertumbuhan['pertumbuhan']['omset'];
-        $labaTrend = $pertumbuhan['pertumbuhan']['laba'];
-
-        $omsetTrendClass = $omsetTrend >= 0 ? 'text-success' : 'text-danger';
-        $omsetTrendIcon = $omsetTrend >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
-
-        $labaTrendClass = $labaTrend >= 0 ? 'text-success' : 'text-danger';
-        $labaTrendIcon = $labaTrend >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
-        ?>
-        <div class="row g-3 mb-4">
-            <!-- Insight Pertumbuhan Omset -->
-            <div class="col-md-6">
-                <div class="card border-0 shadow-sm" style="border-radius: 14px;">
-                    <div class="card-body p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h6 class="fw-bold text-dark mb-0">Total Omset (Bulan Ini)</h6>
-                            <div class="icon-shape bg-primary bg-opacity-10 text-primary rounded-circle"
-                                style="width: 40px; height: 40px;">
-                                <i class="fas fa-chart-bar"></i>
+            <!-- 2. Kolom Tengah: Ringkasan Total Omset & Laba (Bulan Ini) - Kompak & Proporsional -->
+            <?php if ($pertumbuhan): ?>
+                <div class="col-xl-3 col-lg-3 col-12 d-flex flex-column gap-3">
+                    <!-- Total Omset Bulan Ini -->
+                    <div class="card border-0 shadow-sm flex-fill" style="border-radius: 14px;">
+                        <div class="card-body p-3 d-flex flex-column justify-content-between">
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <div>
+                                    <span class="text-secondary text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">Total Omset (Bulan Ini)</span>
+                                    <h5 class="fw-bold text-dark mb-0 mt-1" style="font-size: 1.25rem;">Rp <?= number_format($omsetBulanIni, 0, ',', '.'); ?></h5>
+                                </div>
+                                <div class="icon-shape bg-primary bg-opacity-10 text-primary rounded-circle"
+                                    style="width: 36px; height: 36px; font-size: 0.95rem;">
+                                    <i class="fas fa-chart-bar"></i>
+                                </div>
                             </div>
+                            <p class="mb-0 small text-muted" style="font-size: 0.75rem;">
+                                <span class="<?= $omsetTrendClass ?> fw-bold me-1">
+                                    <i class="fas <?= $omsetTrendIcon ?>"></i> <?= abs($omsetTrend); ?>%
+                                </span>
+                                vs Bulan Lalu
+                            </p>
                         </div>
-                        <h3 class="fw-bold text-dark mb-2">Rp <?= number_format($omsetBulanIni, 0, ',', '.'); ?></h3>
-                        <p class="mb-0 small text-muted">
-                            <span class="<?= $omsetTrendClass ?> fw-bold me-1">
-                                <i class="fas <?= $omsetTrendIcon ?>"></i> <?= abs($omsetTrend); ?>%
-                            </span>
-                            vs Bulan Lalu
-                        </p>
+                    </div>
+
+                    <!-- Total Laba Kotor Bulan Ini -->
+                    <div class="card border-0 shadow-sm flex-fill" style="border-radius: 14px;">
+                        <div class="card-body p-3 d-flex flex-column justify-content-between">
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <div>
+                                    <span class="text-secondary text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">Total Laba (Bulan Ini)</span>
+                                    <h5 class="fw-bold text-success mb-0 mt-1" style="font-size: 1.25rem;">Rp <?= number_format($labaBulanIni, 0, ',', '.'); ?></h5>
+                                </div>
+                                <div class="icon-shape bg-success bg-opacity-10 text-success rounded-circle"
+                                    style="width: 36px; height: 36px; font-size: 0.95rem;">
+                                    <i class="fas fa-chart-pie"></i>
+                                </div>
+                            </div>
+                            <p class="mb-0 small text-muted" style="font-size: 0.75rem;">
+                                <span class="<?= $labaTrendClass ?> fw-bold me-1">
+                                    <i class="fas <?= $labaTrendIcon ?>"></i> <?= abs($labaTrend); ?>%
+                                </span>
+                                vs Bulan Lalu
+                            </p>
+                        </div>
                     </div>
                 </div>
-            </div>
+            <?php endif; ?>
 
-            <!-- Insight Pertumbuhan Laba -->
-            <div class="col-md-6">
-                <div class="card border-0 shadow-sm" style="border-radius: 14px;">
-                    <div class="card-body p-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h6 class="fw-bold text-dark mb-0">Total Laba Kotor (Bulan Ini)</h6>
-                            <div class="icon-shape bg-success bg-opacity-10 text-success rounded-circle"
-                                style="width: 40px; height: 40px;">
-                                <i class="fas fa-chart-pie"></i>
-                            </div>
-                        </div>
-                        <h3 class="fw-bold text-dark mb-2">Rp <?= number_format($labaBulanIni, 0, ',', '.'); ?></h3>
-                        <p class="mb-0 small text-muted">
-                            <span class="<?= $labaTrendClass ?> fw-bold me-1">
-                                <i class="fas <?= $labaTrendIcon ?>"></i> <?= abs($labaTrend); ?>%
-                            </span>
-                            vs Bulan Lalu
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    <?php endif; ?>
-
-    <!-- ZONA 2: GRAFIK & WIDGET (ADMIN ONLY) -->
-    <?php if ($role == 'admin'): ?>
-        <div class="row g-4 mb-4">
-            <!-- 1. Grafik Penjualan (Tren Omset & Laba) -->
-            <div class="col-xl-7 col-lg-12">
+            <!-- 3. Kolom Kanan: Barang Terlaris (Top 5 Mingguan & Bulanan) -->
+            <div class="col-xl-4 col-lg-4 col-12">
                 <div class="card border-0 shadow-sm h-100" style="border-radius: 16px;">
                     <div
-                        class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        class="card-header bg-white border-bottom border-light-subtle py-2.5 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="p-1.5 rounded-circle bg-warning bg-opacity-10 text-warning d-inline-flex">
+                                <i class="fas fa-trophy" style="font-size: 0.85rem;"></i>
+                            </span>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-0" style="font-size: 0.88rem;">Barang Terlaris</h6>
+                                <small class="text-muted" style="font-size: 0.72rem;">Top 5 produk terjual</small>
+                            </div>
+                        </div>
+                        <!-- Tab switcher Mingguan / Bulanan -->
+                        <ul class="nav nav-pills small" id="topSellingTab" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active rounded-pill px-2.5 py-0.5 fw-semibold" id="tab-mingguan-btn" 
+                                        data-bs-toggle="pill" data-bs-target="#tab-mingguan" type="button" role="tab" style="font-size: 0.75rem;">
+                                    Mingguan
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link rounded-pill px-2.5 py-0.5 fw-semibold" id="tab-bulanan-btn" 
+                                        data-bs-toggle="pill" data-bs-target="#tab-bulanan" type="button" role="tab" style="font-size: 0.75rem;">
+                                    Bulanan
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="card-body px-3 py-2">
+                        <div class="tab-content" id="topSellingTabContent">
+                            <!-- TAB MINGGUAN (7 HARI TERAKHIR) -->
+                            <div class="tab-pane fade show active" id="tab-mingguan" role="tabpanel">
+                                <?php if (empty($data['top_barang_mingguan'])): ?>
+                                    <div class="text-center text-muted py-4">
+                                        <i class="fas fa-box-open fs-2 mb-2 text-secondary opacity-50"></i>
+                                        <p class="small mb-0" style="font-size: 0.78rem;">Belum ada barang terjual dalam 7 hari terakhir.</p>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle mb-0">
+                                            <tbody>
+                                                <?php foreach ($data['top_barang_mingguan'] as $idx => $brg): ?>
+                                                    <?php
+                                                    $rank = $idx + 1;
+                                                    $badgeStyle = ($rank == 1) ? 'background: #fef08a; color: #854d0e; border: 1px solid #fde047;' : 
+                                                                  (($rank == 2) ? 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;' : 
+                                                                  (($rank == 3) ? 'background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa;' : 
+                                                                  'background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;'));
+                                                    ?>
+                                                    <tr>
+                                                        <td style="width: 32px;" class="ps-0 py-2">
+                                                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold" 
+                                                                  style="width: 24px; height: 24px; font-size: 0.74rem; <?= $badgeStyle; ?>">
+                                                                <?= $rank; ?>
+                                                            </span>
+                                                        </td>
+                                                        <td class="py-2">
+                                                            <div class="fw-bold text-dark lh-sm text-truncate" style="font-size: 0.84rem; max-width: 140px;"><?= htmlspecialchars($brg['nama_barang']); ?></div>
+                                                            <small class="text-muted" style="font-size: 0.72rem;">Rp <?= number_format($brg['total_nominal'], 0, ',', '.'); ?></small>
+                                                        </td>
+                                                        <td class="text-end pe-0 py-2">
+                                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0.5 fw-bold" style="font-size: 0.74rem;">
+                                                                <?= number_format($brg['total_qty'], 0, ',', '.'); ?> pcs
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- TAB BULANAN (30 HARI TERAKHIR) -->
+                            <div class="tab-pane fade" id="tab-bulanan" role="tabpanel">
+                                <?php if (empty($data['top_barang_bulanan'])): ?>
+                                    <div class="text-center text-muted py-4">
+                                        <i class="fas fa-box-open fs-2 mb-2 text-secondary opacity-50"></i>
+                                        <p class="small mb-0" style="font-size: 0.78rem;">Belum ada barang terjual dalam 30 hari terakhir.</p>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle mb-0">
+                                            <tbody>
+                                                <?php foreach ($data['top_barang_bulanan'] as $idx => $brg): ?>
+                                                    <?php
+                                                    $rank = $idx + 1;
+                                                    $badgeStyle = ($rank == 1) ? 'background: #fef08a; color: #854d0e; border: 1px solid #fde047;' : 
+                                                                  (($rank == 2) ? 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;' : 
+                                                                  (($rank == 3) ? 'background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa;' : 
+                                                                  'background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;'));
+                                                    ?>
+                                                    <tr>
+                                                        <td style="width: 32px;" class="ps-0 py-2">
+                                                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold" 
+                                                                  style="width: 24px; height: 24px; font-size: 0.74rem; <?= $badgeStyle; ?>">
+                                                                <?= $rank; ?>
+                                                            </span>
+                                                        </td>
+                                                        <td class="py-2">
+                                                            <div class="fw-bold text-dark lh-sm text-truncate" style="font-size: 0.84rem; max-width: 140px;"><?= htmlspecialchars($brg['nama_barang']); ?></div>
+                                                            <small class="text-muted" style="font-size: 0.72rem;">Rp <?= number_format($brg['total_nominal'], 0, ',', '.'); ?></small>
+                                                        </td>
+                                                        <td class="text-end pe-0 py-2">
+                                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-0.5 fw-bold" style="font-size: 0.74rem;">
+                                                                <?= number_format($brg['total_qty'], 0, ',', '.'); ?> pcs
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ZONA 2: GRAFIK PENJUALAN (TREN OMSET & LABA - FULL WIDTH) -->
+        <div class="row g-4 mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm" style="border-radius: 16px;">
+                    <div
+                        class="card-header bg-white border-0 pt-3 px-4 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div>
                             <h6 class="fw-bold text-dark mb-0">📈 Tren Omset & Laba</h6>
                             <small class="text-muted" id="chartSubtitle">Perbandingan harian pendapatan dan laba kotor toko (30 hari terakhir)</small>
@@ -1092,131 +1188,6 @@
                         <div style="height: 330px; position: relative;">
                             <canvas id="salesChart"></canvas>
                         </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 2. Barang Paling Banyak Terjual (Mingguan & Bulanan - Bentuk List/Tabel) -->
-            <div class="col-xl-5 col-lg-12">
-                <div class="card border-0 shadow-sm h-100" style="border-radius: 16px;">
-                    <div
-                        class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="p-2 rounded-circle bg-warning bg-opacity-10 text-warning d-inline-flex">
-                                <i class="fas fa-trophy fs-6"></i>
-                            </span>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0">Barang Terlaris</h6>
-                                <small class="text-muted">Top 5 produk paling banyak terjual</small>
-                            </div>
-                        </div>
-                        <!-- Tab switcher Mingguan / Bulanan -->
-                        <ul class="nav nav-pills small" id="topSellingTab" role="tablist">
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link active rounded-pill px-3 py-1 fw-semibold" id="tab-mingguan-btn" 
-                                        data-bs-toggle="pill" data-bs-target="#tab-mingguan" type="button" role="tab" style="font-size: 0.8rem;">
-                                    Mingguan
-                                </button>
-                            </li>
-                            <li class="nav-item" role="presentation">
-                                <button class="nav-link rounded-pill px-3 py-1 fw-semibold" id="tab-bulanan-btn" 
-                                        data-bs-toggle="pill" data-bs-target="#tab-bulanan" type="button" role="tab" style="font-size: 0.8rem;">
-                                    Bulanan
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="card-body px-4 py-2">
-                        <div class="tab-content" id="topSellingTabContent">
-                            <!-- TAB MINGGUAN (7 HARI TERAKHIR) -->
-                            <div class="tab-pane fade show active" id="tab-mingguan" role="tabpanel">
-                                <?php if (empty($data['top_barang_mingguan'])): ?>
-                                    <div class="text-center text-muted py-5">
-                                        <i class="fas fa-box-open fs-2 mb-2 text-secondary opacity-50"></i>
-                                        <p class="small mb-0">Belum ada barang terjual dalam 7 hari terakhir.</p>
-                                    </div>
-                                <?php else: ?>
-                                    <div class="table-responsive">
-                                        <table class="table table-hover align-middle mb-0">
-                                            <tbody>
-                                                <?php foreach ($data['top_barang_mingguan'] as $idx => $brg): ?>
-                                                    <?php
-                                                    $rank = $idx + 1;
-                                                    $badgeStyle = ($rank == 1) ? 'background: #fef08a; color: #854d0e; border: 1px solid #fde047;' : 
-                                                                  (($rank == 2) ? 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;' : 
-                                                                  (($rank == 3) ? 'background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa;' : 
-                                                                  'background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;'));
-                                                    ?>
-                                                    <tr>
-                                                        <td style="width: 38px;" class="ps-0 py-2.5">
-                                                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold" 
-                                                                  style="width: 28px; height: 28px; font-size: 0.78rem; <?= $badgeStyle; ?>">
-                                                                <?= $rank; ?>
-                                                            </span>
-                                                        </td>
-                                                        <td class="py-2.5">
-                                                            <div class="fw-bold text-dark" style="font-size: 0.9rem;"><?= htmlspecialchars($brg['nama_barang']); ?></div>
-                                                            <small class="text-muted">Total: Rp <?= number_format($brg['total_nominal'], 0, ',', '.'); ?></small>
-                                                        </td>
-                                                        <td class="text-end pe-0 py-2.5">
-                                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 fw-bold">
-                                                                <?= number_format($brg['total_qty'], 0, ',', '.'); ?> pcs
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                <?php endforeach; ?>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-
-                            <!-- TAB BULANAN (30 HARI TERAKHIR) -->
-                            <div class="tab-pane fade" id="tab-bulanan" role="tabpanel">
-                                <?php if (empty($data['top_barang_bulanan'])): ?>
-                                    <div class="text-center text-muted py-5">
-                                        <i class="fas fa-box-open fs-2 mb-2 text-secondary opacity-50"></i>
-                                        <p class="small mb-0">Belum ada barang terjual dalam 30 hari terakhir.</p>
-                                    </div>
-                                <?php else: ?>
-                                    <div class="table-responsive">
-                                        <table class="table table-hover align-middle mb-0">
-                                            <tbody>
-                                                <?php foreach ($data['top_barang_bulanan'] as $idx => $brg): ?>
-                                                    <?php
-                                                    $rank = $idx + 1;
-                                                    $badgeStyle = ($rank == 1) ? 'background: #fef08a; color: #854d0e; border: 1px solid #fde047;' : 
-                                                                  (($rank == 2) ? 'background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;' : 
-                                                                  (($rank == 3) ? 'background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa;' : 
-                                                                  'background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;'));
-                                                    ?>
-                                                    <tr>
-                                                        <td style="width: 38px;" class="ps-0 py-2.5">
-                                                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle fw-bold" 
-                                                                  style="width: 28px; height: 28px; font-size: 0.78rem; <?= $badgeStyle; ?>">
-                                                                <?= $rank; ?>
-                                                            </span>
-                                                        </td>
-                                                        <td class="py-2.5">
-                                                            <div class="fw-bold text-dark" style="font-size: 0.9rem;"><?= htmlspecialchars($brg['nama_barang']); ?></div>
-                                                            <small class="text-muted">Total: Rp <?= number_format($brg['total_nominal'], 0, ',', '.'); ?></small>
-                                                        </td>
-                                                        <td class="text-end pe-0 py-2.5">
-                                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 fw-bold">
-                                                                <?= number_format($brg['total_qty'], 0, ',', '.'); ?> pcs
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                <?php endforeach; ?>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="card-footer bg-white border-0 text-center py-2 text-muted" style="font-size: 0.78rem;">
-                        Peringkat berdasarkan kuantitas fisik (pcs) produk yang terjual
                     </div>
                 </div>
             </div>
@@ -1243,11 +1214,11 @@
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-secondary mb-1">Faktur & Supplier</label>
-                            <input type="text" class="form-control form-control-sm fw-bold bg-light" id="tempo_modal_faktur_supplier" readonly disabled>
+                            <input type="text" class="form-control form-control-sm fw-bold bg-white text-dark" id="tempo_modal_faktur_supplier" readonly>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-secondary mb-1">Sisa Tagihan Belum Lunas</label>
-                            <input type="text" class="form-control form-control-sm fw-bold text-danger bg-light" id="tempo_modal_sisa_tampil" readonly disabled>
+                            <input type="text" class="form-control form-control-sm fw-bold text-danger bg-white" id="tempo_modal_sisa_tampil" readonly>
                         </div>
                     </div>
 
@@ -1264,7 +1235,10 @@
                             <span class="input-group-text fw-bold bg-light text-muted">Rp</span>
                             <input type="text" class="form-control fw-bold text-primary fs-5 rounded-end" name="jumlah_bayar" id="tempo_modal_jumlah_bayar" placeholder="0" autocomplete="off" required>
                         </div>
-                        <div class="form-text text-muted" style="font-size: 0.78rem;">Ketik nominal tanpa .00 (otomatis berformat titik ribuan).</div>
+                        <div id="tempo_sisa_error" class="text-danger small fw-semibold mt-1 d-none">
+                            <i class="fas fa-exclamation-circle me-1"></i>Nominal tidak boleh melebihi sisa tagihan.
+                        </div>
+                        <div class="form-text text-muted" style="font-size: 0.78rem;">Ketik nominal tanpa .00 (otomatis berformat titik ribuan, maksimal sesuai sisa tagihan).</div>
                     </div>
 
                     <div class="mb-3">
@@ -1288,7 +1262,7 @@
                 </div>
                 <div class="modal-footer bg-light py-2.5 px-4 border-0">
                     <button type="button" class="btn btn-secondary rounded-pill px-3 btn-sm fw-semibold" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 btn-sm fw-bold shadow-sm">
+                    <button type="submit" id="btn_submit_tempo" class="btn btn-primary rounded-pill px-4 btn-sm fw-bold shadow-sm">
                         <i class="fas fa-check me-1"></i> Simpan Pembayaran
                     </button>
                 </div>
@@ -1515,11 +1489,7 @@
     // ---------------------------------------------------------------------
     function formatRibuanTempo(val) {
         if (val === undefined || val === null || val === '') return '';
-        var str = val.toString().trim();
-        if (/^\d+\.\d+$/.test(str)) {
-            str = Math.round(parseFloat(str)).toString();
-        }
-        var clean = str.replace(/[^0-9]/g, '');
+        var clean = val.toString().replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
         if (!clean) return '';
         return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
@@ -1531,11 +1501,53 @@
         // Inisialisasi Paginasi Tabel Tempo
         showTempoPage(1);
 
-        // Auto-format ribuan saat mengetik nominal bayar
+        // Auto-format ribuan saat mengetik nominal bayar & validasi max sisa
         const inputBayarTempo = document.getElementById('tempo_modal_jumlah_bayar');
+        const errorTempoEl = document.getElementById('tempo_sisa_error');
+        const btnSubmitTempo = document.getElementById('btn_submit_tempo');
+        const formTempo = inputBayarTempo ? inputBayarTempo.closest('form') : null;
+        let maxSisaTempo = 0;
+
+        function validateTempoNominal() {
+            if (!inputBayarTempo) return true;
+            const rawNum = parseInt((inputBayarTempo.value || '').replace(/[^0-9]/g, ''), 10) || 0;
+            if (maxSisaTempo > 0 && rawNum > maxSisaTempo) {
+                inputBayarTempo.classList.add('is-invalid');
+                if (errorTempoEl) {
+                    errorTempoEl.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Nominal pembayaran melebihi sisa tagihan (Maks: Rp ' + formatRibuanTempo(maxSisaTempo) + ')!';
+                    errorTempoEl.classList.remove('d-none');
+                }
+                if (btnSubmitTempo) btnSubmitTempo.disabled = true;
+                return false;
+            }
+            inputBayarTempo.classList.remove('is-invalid');
+            if (errorTempoEl) errorTempoEl.classList.add('d-none');
+            if (btnSubmitTempo) btnSubmitTempo.disabled = false;
+            return true;
+        }
+
         if (inputBayarTempo) {
             inputBayarTempo.addEventListener('input', function() {
                 this.value = formatRibuanTempo(this.value);
+                validateTempoNominal();
+            });
+        }
+
+        if (formTempo) {
+            formTempo.addEventListener('submit', function(e) {
+                const rawNum = parseInt((inputBayarTempo.value || '').replace(/[^0-9]/g, ''), 10) || 0;
+                if (rawNum <= 0) {
+                    e.preventDefault();
+                    inputBayarTempo.classList.add('is-invalid');
+                    if (errorTempoEl) {
+                        errorTempoEl.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Nominal pembayaran harus lebih dari Rp 0!';
+                        errorTempoEl.classList.remove('d-none');
+                    }
+                    return;
+                }
+                if (!validateTempoNominal()) {
+                    e.preventDefault();
+                }
             });
         }
 
@@ -1547,19 +1559,22 @@
                 const faktur = this.getAttribute('data-faktur');
                 const supplier = this.getAttribute('data-supplier');
                 const sisaRaw = this.getAttribute('data-sisa');
-                const sisa = Math.round(parseFloat(sisaRaw) || 0);
+                const sisa = Math.max(0, Math.round(parseFloat(sisaRaw) || 0));
+                maxSisaTempo = sisa;
 
                 const idField = document.getElementById('tempo_modal_id_penerimaan');
                 const sumberField = document.getElementById('tempo_modal_sumber');
                 const fakturSupplierField = document.getElementById('tempo_modal_faktur_supplier');
                 const sisaField = document.getElementById('tempo_modal_sisa_tampil');
-                const inputBayar = document.getElementById('tempo_modal_jumlah_bayar');
 
                 if (idField) idField.value = id;
                 if (sumberField) sumberField.value = sumber;
                 if (fakturSupplierField) fakturSupplierField.value = faktur + ' - ' + supplier;
                 if (sisaField) sisaField.value = 'Rp ' + formatRibuanTempo(sisa);
-                if (inputBayar) inputBayar.value = '';
+                if (inputBayarTempo) {
+                    inputBayarTempo.value = '';
+                    validateTempoNominal();
+                }
             });
         });
     });

@@ -19,7 +19,7 @@ class Dashboard extends Controller
         $data['total_item_hari_ini'] = intval($stat['total_item_hari_ini'] ?? 0);
 
         // Riwayat transaksi terakhir (untuk Kasir & Admin)
-        $data['transaksi_terakhir'] = $this->model('Dashboard_model')->getTransaksiTerakhir(8);
+        $data['transaksi_terakhir'] = $this->model('Dashboard_model')->getTransaksiTerakhir(5);
 
         // Khusus Kasir: Cek status tutup kas shift hari ini
         if ($role === 'kasir') {

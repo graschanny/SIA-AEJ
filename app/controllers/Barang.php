@@ -63,9 +63,9 @@ class Barang extends Controller
                 $stok = max(0, min(1000000, (int) $rawStok));
             }
 
-            $harga_beli = max(0, min(2000000000, (int) ($_POST['harga_beli'] ?? 0)));
-            $harga_jual = max(0, min(2000000000, (int) ($_POST['harga_jual'] ?? 0)));
-            $harga_diskon = max(0, min(2000000000, (int) ($_POST['harga_diskon'] ?? 0)));
+            $harga_beli = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_beli'] ?? 0))));
+            $harga_jual = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_jual'] ?? 0))));
+            $harga_diskon = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_diskon'] ?? 0))));
 
             // Petakan semua data dari form ke dalam array $data
             $data = [
@@ -137,9 +137,9 @@ class Barang extends Controller
                 $stok = max(0, min(1000000, (int) $rawStok));
             }
 
-            $harga_beli = max(0, min(2000000000, (int) ($_POST['harga_beli'] ?? 0)));
-            $harga_jual = max(0, min(2000000000, (int) ($_POST['harga_jual'] ?? 0)));
-            $harga_diskon = max(0, min(2000000000, (int) ($_POST['harga_diskon'] ?? 0)));
+            $harga_beli = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_beli'] ?? 0))));
+            $harga_jual = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_jual'] ?? 0))));
+            $harga_diskon = max(0, min(2000000000, (int) preg_replace('/[^0-9]/', '', (string) ($_POST['harga_diskon'] ?? 0))));
 
             // Petakan semua data POST, termasuk id_barang untuk klausa WHERE
             $data = [
@@ -416,7 +416,8 @@ class Barang extends Controller
     // Endpoint AJAX untuk mengambil rincian histori pembelian supplier & pelacakan HPP
     public function getHistoriHpp($id = null)
     {
-        if (ob_get_length()) ob_clean();
+        if (ob_get_length())
+            ob_clean();
         header('Content-Type: application/json');
 
         if (!$id) {

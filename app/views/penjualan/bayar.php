@@ -7,7 +7,7 @@
                     <h4 class="mb-0"><i class="bi bi-wallet2 me-2"></i>Konfirmasi Pembayaran Kasir</h4>
                 </div>
                 <div class="card-body p-4">
-                    
+
                     <?php
                     $diskon_akhir = (int)($data['diskon_akhir'] ?? 0);
                     $total_akhir  = max(0, $data['total_harga'] - $diskon_akhir);
@@ -23,7 +23,7 @@
                         <input type="hidden" name="total_harga" id="total_harga" value="<?= $total_akhir; ?>">
                         <input type="hidden" name="diskon" id="diskon" value="<?= $diskon_akhir; ?>">
                         <input type="hidden" name="midtrans_success" id="midtrans_success" value="0">
-                        
+
                         <div class="mb-3">
                             <label for="metode_pembayaran" class="form-label fw-bold">Metode Pembayaran</label>
                             <select name="metode_pembayaran" id="metode_pembayaran" class="form-select form-select-lg rounded-3" onchange="toggleTunaiInput()">
@@ -32,20 +32,20 @@
                                 <option value="Piutang">Piutang (Kredit / Tempo)</option>
                             </select>
                         </div>
-                        
+
                         <!-- 1. FORM METODE TUNAI -->
                         <div id="div_bayar_tunai">
                             <div class="mb-3">
                                 <label for="uang_bayar" class="form-label fw-bold">Uang Pembeli (Rp)</label>
-                                <input type="number" class="form-control form-control-lg text-end fs-5 rounded-3" 
-                                       name="uang_bayar" id="uang_bayar" required min="<?= $total_akhir; ?>" 
+                                <input type="text" inputmode="numeric" class="form-control form-control-lg text-end fs-5 rounded-3"
+                                       name="uang_bayar" id="uang_bayar" required
                                        placeholder="0" autocomplete="off" autofocus>
                                 <div class="form-text text-danger" id="peringatan" style="display:none;">Uang bayar kurang dari total tagihan!</div>
                             </div>
 
                             <div class="mb-4">
                                 <label class="form-label fw-bold">Kembalian (Rp)</label>
-                                <input type="text" class="form-control form-control-lg text-end fs-5 bg-light fw-bold text-success rounded-3" 
+                                <input type="text" class="form-control form-control-lg text-end fs-5 bg-light fw-bold text-success rounded-3"
                                        id="kembalian" value="0" readonly>
                             </div>
                         </div>
@@ -64,8 +64,8 @@
 
                             <div class="mb-3">
                                 <label for="no_telp" class="form-label fw-bold">Nomor Telepon / WhatsApp <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-lg rounded-3 font-monospace" name="no_telp" id="no_telp" placeholder="Contoh: 081234567890" autocomplete="off">
-                                <div class="form-text text-muted">Nomor kontak aktif untuk keperluan konfirmasi penagihan.</div>
+                                <input type="text" inputmode="numeric" pattern="[0-9]*" class="form-control form-control-lg rounded-3 font-monospace" name="no_telp" id="no_telp" placeholder="Contoh: 081234567890" autocomplete="off">
+                                <div class="form-text text-muted">Hanya angka (contoh: 081234567890) untuk keperluan konfirmasi penagihan.</div>
                             </div>
 
                             <div class="row g-2 mb-3">
@@ -75,8 +75,17 @@
                                 </div>
                                 <div class="col-6">
                                     <label for="uang_muka" class="form-label fw-bold">Uang Muka / DP (Rp)</label>
-                                    <input type="number" class="form-control text-end rounded-3" name="uang_muka" id="uang_muka" placeholder="0" min="0" max="<?= $total_akhir; ?>" value="0">
+                                    <input type="text" inputmode="numeric" class="form-control text-end fw-semibold rounded-3" name="uang_muka" id="uang_muka" placeholder="0" value="0" autocomplete="off">
                                 </div>
+                            </div>
+
+                            <div class="mb-3" id="wrapper_metode_dp" style="display: none;">
+                                <label for="metode_dp" class="form-label fw-bold">Metode Pembayaran DP</label>
+                                <select name="metode_dp" id="metode_dp" class="form-select rounded-3">
+                                    <option value="Tunai">Tunai (Cash di Kasir)</option>
+                                    <option value="QRIS">QRIS (Midtrans Gateway)</option>
+                                </select>
+                                <div class="form-text text-muted small" id="hint_metode_dp">Pilih cara pembayaran Uang Muka (DP) oleh pembeli.</div>
                             </div>
 
                             <div class="mb-3 p-3 bg-light rounded-3 border">
@@ -114,7 +123,7 @@
 
 <!-- JavaScript untuk Hitung Kembalian Otomatis & Validasi Piutang -->
 <script>
-const totalAkhir = parseInt(document.getElementById('total_harga').value) || 0;
+const totalAkhir = parseInt(document.getElementById('total_harga').value, 10) || 0;
 const inputBayar = document.getElementById('uang_bayar');
 const outputKembalian = document.getElementById('kembalian');
 const btnSimpan = document.getElementById('btnSimpan');
@@ -126,12 +135,36 @@ const inputNamaPelanggan = document.getElementById('nama_pelanggan');
 const inputNoTelp = document.getElementById('no_telp');
 const inputJatuhTempo = document.getElementById('jatuh_tempo');
 const inputUangMuka = document.getElementById('uang_muka');
+const wrapperMetodeDp = document.getElementById('wrapper_metode_dp');
+const selectMetodeDp = document.getElementById('metode_dp');
 const tampilDp = document.getElementById('piutang_dp_tampil');
 const tampilSisa = document.getElementById('piutang_sisa_tampil');
 
+function formatRibuan(val) {
+    const clean = (val || '').toString().replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+    return clean ? clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+}
+
+function parseRibuan(val) {
+    return parseInt((val || '').toString().replace(/[^0-9]/g, ''), 10) || 0;
+}
+
+function updatePiutangButtonLabel() {
+    const metode = document.getElementById('metode_pembayaran').value;
+    if (metode !== 'Piutang') return;
+    const dp = parseRibuan(inputUangMuka.value);
+    const metodeDp = selectMetodeDp ? selectMetodeDp.value : 'Tunai';
+    if (dp > 0 && metodeDp === 'QRIS') {
+        btnSimpan.innerHTML = '<i class="fas fa-qrcode me-1"></i> Bayar DP via QRIS (Midtrans)';
+    } else {
+        btnSimpan.innerHTML = '<i class="fas fa-hand-holding-dollar me-1"></i> Simpan Transaksi Piutang';
+    }
+}
+
 function toggleTunaiInput() {
     let metode = document.getElementById('metode_pembayaran').value;
-    
+    document.getElementById('midtrans_success').value = '0';
+
     if (metode === 'Tunai') {
         divTunai.style.display = 'block';
         divPiutang.style.display = 'none';
@@ -148,9 +181,9 @@ function toggleTunaiInput() {
         inputNamaPelanggan.setAttribute('required', 'required');
         inputNoTelp.setAttribute('required', 'required');
         inputJatuhTempo.removeAttribute('required');
-        btnSimpan.innerHTML = '<i class="fas fa-hand-holding-dollar me-1"></i> Simpan Transaksi Piutang';
         hitungPiutang();
         validatePiutang();
+        updatePiutangButtonLabel();
     } else { // Midtrans / QRIS
         divTunai.style.display = 'none';
         divPiutang.style.display = 'none';
@@ -164,9 +197,9 @@ function toggleTunaiInput() {
 }
 
 function hitungKembalian() {
-    let uangBayar = parseInt(inputBayar.value.replace(/\./g, '')) || 0;
+    let uangBayar = parseRibuan(inputBayar.value);
     let kembalian = uangBayar - totalAkhir;
-    
+
     if (kembalian < 0) {
         outputKembalian.value = "Kurang!";
         outputKembalian.classList.replace('text-success', 'text-danger');
@@ -181,22 +214,31 @@ function hitungKembalian() {
 }
 
 function hitungPiutang() {
-    let dp = parseInt(inputUangMuka.value) || 0;
+    let dp = parseRibuan(inputUangMuka.value);
     if (dp < 0) dp = 0;
-    if (dp > totalAkhir) dp = totalAkhir;
-    
+    if (dp > totalAkhir) {
+        dp = totalAkhir;
+        inputUangMuka.value = formatRibuan(dp);
+    }
+
+    if (wrapperMetodeDp) {
+        wrapperMetodeDp.style.display = (dp > 0) ? 'block' : 'none';
+    }
+
     let sisa = totalAkhir - dp;
-    tampilDp.textContent = 'Rp ' + dp.toLocaleString('id-ID');
+    const metodeDp = (dp > 0 && selectMetodeDp) ? (' (' + selectMetodeDp.value + ')') : '';
+    tampilDp.textContent = 'Rp ' + dp.toLocaleString('id-ID') + metodeDp;
     tampilSisa.textContent = 'Rp ' + sisa.toLocaleString('id-ID');
+    updatePiutangButtonLabel();
 }
 
 function validatePiutang() {
     let metode = document.getElementById('metode_pembayaran').value;
     if (metode !== 'Piutang') return;
-    
+
     let nama = inputNamaPelanggan.value.trim();
-    let telp = inputNoTelp.value.trim();
-    
+    let telp = inputNoTelp.value.replace(/[^0-9]/g, '');
+
     if (nama.length >= 2 && telp.length >= 4) {
         btnSimpan.disabled = false;
     } else {
@@ -204,20 +246,32 @@ function validatePiutang() {
     }
 }
 
-inputBayar.addEventListener('keyup', hitungKembalian);
-inputBayar.addEventListener('input', hitungKembalian);
+inputBayar.addEventListener('input', function() {
+    this.value = formatRibuan(this.value);
+    hitungKembalian();
+});
 
 if (inputUangMuka) {
     inputUangMuka.addEventListener('input', function() {
+        this.value = this.value === '' ? '' : formatRibuan(this.value);
         hitungPiutang();
         validatePiutang();
+    });
+}
+if (selectMetodeDp) {
+    selectMetodeDp.addEventListener('change', function() {
+        document.getElementById('midtrans_success').value = '0';
+        hitungPiutang();
     });
 }
 if (inputNamaPelanggan) {
     inputNamaPelanggan.addEventListener('input', validatePiutang);
 }
 if (inputNoTelp) {
-    inputNoTelp.addEventListener('input', validatePiutang);
+    inputNoTelp.addEventListener('input', function() {
+        this.value = this.value.replace(/[^0-9]/g, '');
+        validatePiutang();
+    });
 }
 
 // Inisialisasi awal saat halaman dimuat
@@ -232,24 +286,37 @@ if (!inputBayar.value) {
 document.getElementById('formPembayaran').addEventListener('submit', function(e) {
     let metode = document.getElementById('metode_pembayaran').value;
     let midtransSuccess = document.getElementById('midtrans_success').value;
-    
-    if (metode === 'Piutang') {
-        let nama = inputNamaPelanggan.value.trim();
-        let telp = inputNoTelp.value.trim();
-        if (!nama || !telp) {
+
+    if (metode === 'Tunai') {
+        let uangBayar = parseRibuan(inputBayar.value);
+        if (uangBayar < totalAkhir) {
             e.preventDefault();
-            alert('Untuk metode Piutang, Nama Instansi/Pelanggan dan Nomor Telepon wajib diisi!');
+            peringatan.style.display = 'block';
             return false;
         }
     }
-    
-    if (metode === 'Midtrans' && midtransSuccess === "0") {
+
+    if (metode === 'Piutang') {
+        let nama = inputNamaPelanggan.value.trim();
+        let telp = inputNoTelp.value.replace(/[^0-9]/g, '');
+        if (!nama || !telp) {
+            e.preventDefault();
+            alert('Untuk metode Piutang, Nama Instansi/Pelanggan dan Nomor Telepon (angka) wajib diisi!');
+            return false;
+        }
+    }
+
+    const dpNominal = parseRibuan(inputUangMuka ? inputUangMuka.value : '0');
+    const metodeDp = selectMetodeDp ? selectMetodeDp.value : 'Tunai';
+    const isPiutangDpQris = (metode === 'Piutang' && dpNominal > 0 && metodeDp === 'QRIS');
+
+    if ((metode === 'Midtrans' || isPiutangDpQris) && midtransSuccess === "0") {
         e.preventDefault(); // Stop normal submission
-        
+
         let originalText = btnSimpan.innerHTML;
-        btnSimpan.innerHTML = '<i class="bi bi-arrow-repeat spin-icon"></i> Memproses...';
+        btnSimpan.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Memproses...';
         btnSimpan.disabled = true;
-        
+
         fetch('<?= BASEURL; ?>/penjualan/getSnapToken', {
             method: 'POST',
             body: new FormData(this)
@@ -258,7 +325,7 @@ document.getElementById('formPembayaran').addEventListener('submit', function(e)
         .then(data => {
             btnSimpan.innerHTML = originalText;
             btnSimpan.disabled = false;
-            
+
             if (data.status && data.token) {
                 snap.pay(data.token, {
                     onSuccess: function(result){

@@ -14,7 +14,8 @@ class Tutupkas extends Controller {
         // 1. Cek apakah tanggal yang dipilih sudah pernah ditutup kasnya
         $data['sudah_tutup'] = $this->model('Tutupkas_model')->cekTutupKasByTanggal($tanggal_pilihan);
 
-        // 2. Ambil data transaksi penjualan
+        // 2. Ambil rekap shift 3 kategori (Tunai, QRIS, Piutang) & detail barang hari ini
+        $data['rekap_shift'] = $this->model('Tutupkas_model')->getRekapShiftByTanggal($tanggal_pilihan);
         $data['detail_barang'] = $this->model('Tutupkas_model')->getDetailPenjualanHariIni($tanggal_pilihan);
         $data['riwayat_tanggal'] = $this->model('Tutupkas_model')->getRiwayatTanggalTutupKas();
 
@@ -55,82 +56,80 @@ class Tutupkas extends Controller {
     {
         require_once __DIR__ . '/../../vendor/fpdf/fpdf.php';
 
-        $detail_barang = $this->model('Tutupkas_model')->getDetailPenjualanHariIni($tanggal);
-        
-        // Hitung total pendapatan dan akumulasi akumulatif diskon
-        $total_sistem = 0;
-        $total_diskon = 0; 
-        
-        foreach ($detail_barang as $row) {
-            $total_sistem += $row['subtotal'];
-            if ($row['harga_jual'] < $row['harga_normal']) {
-                // Diskon per item dikali jumlah Qty terjual
-                $total_diskon += ($row['harga_normal'] - $row['harga_jual']) * $row['jumlah'];
-            }
-        }
+        $rekap = $this->model('Tutupkas_model')->getRekapShiftByTanggal($tanggal);
+        $sudah_tutup = $this->model('Tutupkas_model')->cekTutupKasByTanggal($tanggal);
 
-        // Tinggi kertas dinamis (kita tambah ruang untuk baris diskon per item agar tidak terpotong)
-        $tinggi_kertas = 110 + (count($detail_barang) * 10);
-        
+        $total_trx = count($rekap['tunai']) + count($rekap['qris']) + count($rekap['piutang']);
+        $tinggi_kertas = 145 + ($total_trx * 9);
+
         $pdf = new FPDF('P', 'mm', [80, $tinggi_kertas]);
         $pdf->SetMargins(4, 4, 4);
         $pdf->AddPage();
-        
+
         // --- HEADER NOTA ---
         $pdf->SetFont('Arial', 'B', 11);
-        $pdf->Cell(72, 5, 'LAPORAN TUTUP KAS', 0, 1, 'C');
+        $pdf->Cell(72, 5, 'LAPORAN TUTUP KAS (SHIFT)', 0, 1, 'C');
         $pdf->SetFont('Arial', '', 8);
         $pdf->Cell(72, 4, 'Tanggal Shift: ' . date('d-m-Y', strtotime($tanggal)), 0, 1, 'C');
         $pdf->Cell(72, 4, 'Waktu Cetak: ' . date('H:i:s'), 0, 1, 'C');
-        
         $pdf->Cell(72, 2, '------------------------------------------------------------------', 0, 1, 'C');
 
-        // --- DAFTAR ITEM ---
-        $pdf->SetFont('Arial', 'B', 7.5);
-        $pdf->Cell(35, 4, 'Nama Item', 0, 0, 'L');
-        $pdf->Cell(8, 4, 'Qty', 0, 0, 'C');
-        $pdf->Cell(13, 4, 'Harga', 0, 0, 'R');
-        $pdf->Cell(16, 4, 'Subtotal', 0, 1, 'R');
-        $pdf->Cell(72, 1, '------------------------------------------------------------------', 0, 1, 'C');
-        
-        $pdf->SetFont('Arial', '', 7.5);
-        if (empty($detail_barang)) {
-            $pdf->Cell(72, 6, '[Tidak Ada Transaksi Penjualan]', 0, 1, 'C');
-        } else {
-            foreach ($detail_barang as $item) {
-                // Cetak baris item utama
-                $pdf->Cell(35, 4, substr($item['nama_barang'], 0, 20), 0, 0, 'L');
-                $pdf->Cell(8, 4, $item['jumlah'], 0, 0, 'C');
-                $pdf->Cell(13, 4, number_format($item['harga_jual'], 0, '', '.'), 0, 0, 'R');
-                $pdf->Cell(16, 4, number_format($item['subtotal'], 0, '', '.'), 0, 1, 'R');
-                
-                // Jika item memiliki potongan harga / diskon, cetak rinciannya tepat di bawahnya
-                if ($item['harga_jual'] < $item['harga_normal']) {
-                    $potongan = $item['harga_normal'] - $item['harga_jual'];
-                    $pdf->SetFont('Arial', 'I', 7);
-                    $pdf->SetTextColor(0, 128, 0); // Ubah warna teks jadi hijau untuk keterangan diskon
-                    $pdf->Cell(72, 3.5, '   *Disc: Rp ' . number_format($potongan, 0, '', '.') . ' x' . $item['jumlah'], 0, 1, 'L');
-                    $pdf->SetFont('Arial', '', 7.5); // Kembalikan ke font awal
-                    $pdf->SetTextColor(0, 0, 0);    // Kembalikan ke warna hitam
+        $printSection = function ($title, $rows, $isPiutang = false) use ($pdf) {
+            $pdf->SetFont('Arial', 'B', 8);
+            $pdf->Cell(72, 5, $title, 0, 1, 'L');
+            $pdf->SetFont('Arial', '', 7);
+            if (empty($rows)) {
+                $pdf->Cell(72, 4, '  [Tidak ada transaksi]', 0, 1, 'L');
+            } else {
+                foreach ($rows as $r) {
+                    $jam = date('H:i', strtotime($r['tanggal']));
+                    $pdf->Cell(46, 4, $r['no_nota'] . ' (' . $jam . ')', 0, 0, 'L');
+                    $pdf->Cell(26, 4, 'Rp ' . number_format($r['total_harga'], 0, ',', '.'), 0, 1, 'R');
+                    if ($isPiutang) {
+                        $infoDp = $r['dp_nominal'] > 0
+                            ? '  DP ' . $r['dp_metode_label'] . ': Rp ' . number_format($r['dp_nominal'], 0, ',', '.')
+                            : '  Tanpa DP';
+                        $pdf->SetFont('Arial', 'I', 6.5);
+                        $pdf->Cell(72, 3.5, $infoDp . ' | Sisa: Rp ' . number_format($r['sisa_piutang_awal'], 0, ',', '.'), 0, 1, 'L');
+                        $pdf->SetFont('Arial', '', 7);
+                    }
                 }
             }
-        }
+            $pdf->Ln(1);
+        };
 
-        // --- FOOTER NOTA ACCUMULATION ---
+        $printSection('1. PENJUALAN TUNAI', $rekap['tunai'], false);
+        $printSection('2. PENJUALAN QRIS (MIDTRANS)', $rekap['qris'], false);
+        $printSection('3. PENJUALAN PIUTANG (TEMPO)', $rekap['piutang'], true);
+
+        // --- RINGKASAN & PENYELARASAN LACI ---
         $pdf->Cell(72, 2, '------------------------------------------------------------------', 0, 1, 'C');
-        
-        // Jika hari ini ada diskon terdeteksi, tampilkan summary total diskonnya
-        if ($total_diskon > 0) {
-            $pdf->SetFont('Arial', '', 8);
-            $pdf->Cell(45, 4, 'Total Diskon Hari Ini:', 0, 0, 'R');
-            $pdf->Cell(27, 4, '- Rp ' . number_format($total_diskon, 0, ',', '.'), 0, 1, 'R');
-        }
-        
+        $pdf->SetFont('Arial', '', 7.5);
+        $pdf->Cell(44, 4, 'Total Penjualan Tunai:', 0, 0, 'L');
+        $pdf->Cell(28, 4, 'Rp ' . number_format($rekap['total_tunai'], 0, ',', '.'), 0, 1, 'R');
+
+        $pdf->Cell(44, 4, 'Total DP Piutang (Tunai):', 0, 0, 'L');
+        $pdf->Cell(28, 4, 'Rp ' . number_format($rekap['total_dp_tunai'], 0, ',', '.'), 0, 1, 'R');
+
+        $pdf->Cell(44, 4, 'QRIS & DP QRIS (Non-Laci):', 0, 0, 'L');
+        $pdf->Cell(28, 4, 'Rp ' . number_format($rekap['total_qris'] + $rekap['total_dp_qris'], 0, ',', '.'), 0, 1, 'R');
+
+        $pdf->Cell(72, 2, '------------------------------------------------------------------', 0, 1, 'C');
         $pdf->SetFont('Arial', 'B', 8.5);
-        $pdf->Cell(45, 5, 'TOTAL BERSIH (SISTEM):', 0, 0, 'R');
-        $pdf->Cell(27, 5, 'Rp ' . number_format($total_sistem, 0, ',', '.'), 0, 1, 'R');
-        $pdf->Cell(72, 2, '------------------------------------------------------------------', 0, 1, 'C');
+        $pdf->Cell(44, 5, 'TARGET KAS LACI (TUNAI):', 0, 0, 'L');
+        $pdf->Cell(28, 5, 'Rp ' . number_format($rekap['target_kas_laci'], 0, ',', '.'), 0, 1, 'R');
 
+        if (!empty($sudah_tutup)) {
+            $pdf->SetFont('Arial', '', 8);
+            $pdf->Cell(44, 4, 'Uang Fisik Laci:', 0, 0, 'L');
+            $pdf->Cell(28, 4, 'Rp ' . number_format($sudah_tutup['uang_fisik'], 0, ',', '.'), 0, 1, 'R');
+            $sel = intval($sudah_tutup['selisih']);
+            $pdf->SetFont('Arial', 'B', 8);
+            $pdf->Cell(44, 4, 'Selisih Kas:', 0, 0, 'L');
+            $pdf->Cell(28, 4, ($sel >= 0 ? '' : '- ') . 'Rp ' . number_format(abs($sel), 0, ',', '.'), 0, 1, 'R');
+        }
+
+        $pdf->Cell(72, 2, '------------------------------------------------------------------', 0, 1, 'C');
         $pdf->SetFont('Arial', 'I', 7);
         $pdf->Cell(72, 5, 'Terima Kasih - Sistem POS Manajemen Kasir', 0, 1, 'C');
 

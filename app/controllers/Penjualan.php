@@ -579,7 +579,13 @@ class Penjualan extends Controller
         if ($is_piutang) {
             $total_dibayar = floatval($penjualan['total_dibayar'] ?? 0);
             $sisa_piutang = max(0, (float) $penjualan['total_harga'] - $total_dibayar);
-            $pdf->Cell($w / 2, 4, 'Uang Muka (DP)', 0, 0, 'L');
+            $dpInfo = $this->model('Penjualan_model')->getInfoDpPenjualan($id);
+            $dpLabel = 'Uang Muka (DP)';
+            if (!empty($dpInfo['metode_bayar'])) {
+                $isDpQris = (stripos($dpInfo['metode_bayar'], 'qris') !== false || stripos($dpInfo['metode_bayar'], 'midtrans') !== false);
+                $dpLabel = 'DP (' . ($isDpQris ? 'QRIS' : 'Tunai') . ')';
+            }
+            $pdf->Cell($w / 2, 4, $dpLabel, 0, 0, 'L');
             $pdf->Cell($w / 2, 4, 'Rp ' . number_format($total_dibayar, 0, ',', '.'), 0, 1, 'R');
             $pdf->SetTextColor(180, 0, 0);
             $pdf->Cell($w / 2, 4, 'Sisa Piutang', 0, 0, 'L');
@@ -640,11 +646,31 @@ class Penjualan extends Controller
             return;
         }
 
+        $metode_pembayaran = trim($_POST['metode_pembayaran'] ?? 'Midtrans');
+        $metode_dp = trim($_POST['metode_dp'] ?? 'Tunai');
+        $gross_amount = $total_tagihan;
+
+        // Jika transaksi Piutang dengan DP via QRIS, tagihkan ke Midtrans hanya sebesar nominal DP-nya
+        if ($metode_pembayaran === 'Piutang' && stripos($metode_dp, 'qris') !== false) {
+            $dp = (int) preg_replace('/[^0-9]/', '', (string) ($_POST['uang_muka'] ?? '0'));
+            if ($dp <= 0 || $dp > $total_tagihan) {
+                echo json_encode(['status' => false, 'error' => 'Nominal DP QRIS tidak valid']);
+                return;
+            }
+            $gross_amount = $dp;
+            $item_details = [[
+                'id' => 'DP-PIUTANG',
+                'price' => $dp,
+                'quantity' => 1,
+                'name' => 'Uang Muka (DP) Penjualan Piutang'
+            ]];
+        }
+
         $order_id = "TRX-MD-" . date('ymdHis') . "-" . rand(100, 999);
 
         $transaction_details = [
             'order_id' => $order_id,
-            'gross_amount' => $total_tagihan
+            'gross_amount' => $gross_amount
         ];
 
         $res = getMidtransSnapToken($transaction_details, $item_details);
@@ -665,11 +691,14 @@ class Penjualan extends Controller
 
             $piutangData = [];
             if ($metode_pembayaran === 'Piutang') {
+                $uang_muka_clean = floatval(preg_replace('/[^0-9]/', '', (string) ($_POST['uang_muka'] ?? '0')));
+                if ($uang_muka_clean > $total_harga) $uang_muka_clean = $total_harga;
                 $piutangData = [
                     'nama_pelanggan' => trim($_POST['nama_pelanggan'] ?? ''),
-                    'no_telp' => trim($_POST['no_telp'] ?? ''),
+                    'no_telp' => preg_replace('/[^0-9]/', '', trim($_POST['no_telp'] ?? '')),
                     'jatuh_tempo' => !empty($_POST['jatuh_tempo']) ? trim($_POST['jatuh_tempo']) : null,
-                    'uang_muka' => floatval($_POST['uang_muka'] ?? 0),
+                    'uang_muka' => $uang_muka_clean,
+                    'metode_dp' => trim($_POST['metode_dp'] ?? 'Tunai'),
                     'keterangan_piutang' => trim($_POST['keterangan_piutang'] ?? '')
                 ];
             }
@@ -722,11 +751,15 @@ class Penjualan extends Controller
         $total_omset = 0;
         $total_cash = 0;
         $total_qris = 0;
+        $total_piutang = 0;
         foreach ($data['laporan'] as $row) {
             $total_omset += $row['total_harga'];
             $m = strtolower(trim($row['metode_pembayaran'] ?? ''));
-            $is_cash = empty($m) || $m === 'tunai' || strpos($m, 'cash') !== false;
-            if ($is_cash) {
+            $is_piutang = (strpos($m, 'piutang') !== false || strpos($m, 'kredit') !== false || strpos($m, 'tempo') !== false);
+            $is_cash = !$is_piutang && (empty($m) || $m === 'tunai' || strpos($m, 'cash') !== false);
+            if ($is_piutang) {
+                $total_piutang += $row['total_harga'];
+            } elseif ($is_cash) {
                 $total_cash += $row['total_harga'];
             } else {
                 $total_qris += $row['total_harga'];
@@ -735,6 +768,7 @@ class Penjualan extends Controller
         $data['total_omset'] = $total_omset;
         $data['total_cash'] = $total_cash;
         $data['total_qris'] = $total_qris;
+        $data['total_piutang'] = $total_piutang;
         $data['total_trx'] = count($data['laporan']);
 
         $this->view('templates/header', $data);
@@ -793,6 +827,7 @@ class Penjualan extends Controller
         $grand_total = 0;
         $total_cash = 0;
         $total_qris = 0;
+        $total_piutang = 0;
 
         if (empty($laporan)) {
             $pdf->Cell(190, 10, 'Tidak ada transaksi penjualan yang sesuai.', 1, 1, 'C');
@@ -800,11 +835,19 @@ class Penjualan extends Controller
             foreach ($laporan as $row) {
                 $grand_total += $row['total_harga'];
                 $m = strtolower(trim($row['metode_pembayaran'] ?? ''));
-                $is_cash = empty($m) || $m === 'tunai' || strpos($m, 'cash') !== false;
-                $label_metode = $is_cash ? 'Cash' : 'QRIS (Midtrans)';
-                if ($is_cash) {
+                $is_piutang = (strpos($m, 'piutang') !== false || strpos($m, 'kredit') !== false || strpos($m, 'tempo') !== false);
+                $is_cash = !$is_piutang && (empty($m) || $m === 'tunai' || strpos($m, 'cash') !== false);
+                if ($is_piutang) {
+                    $dpNom = floatval($row['nominal_dp'] ?? 0);
+                    $dpMetRaw = strtolower(trim($row['metode_dp'] ?? ''));
+                    $dpLbl = ($dpNom > 0) ? ((strpos($dpMetRaw, 'qris') !== false || strpos($dpMetRaw, 'midtrans') !== false) ? 'DP QRIS' : 'DP Tunai') : 'No DP';
+                    $label_metode = 'Piutang (' . $dpLbl . ')';
+                    $total_piutang += $row['total_harga'];
+                } elseif ($is_cash) {
+                    $label_metode = 'Cash';
                     $total_cash += $row['total_harga'];
                 } else {
+                    $label_metode = 'QRIS (Midtrans)';
                     $total_qris += $row['total_harga'];
                 }
 
@@ -830,6 +873,9 @@ class Penjualan extends Controller
 
         $pdf->Cell(160, 7, 'TOTAL PENJUALAN QRIS (MIDTRANS GATEWAY)', 1, 0, 'R', true);
         $pdf->Cell(30, 7, 'Rp ' . number_format($total_qris, 0, ',', '.'), 1, 1, 'R', true);
+
+        $pdf->Cell(160, 7, 'TOTAL PENJUALAN PIUTANG (KREDIT)', 1, 0, 'R', true);
+        $pdf->Cell(30, 7, 'Rp ' . number_format($total_piutang, 0, ',', '.'), 1, 1, 'R', true);
 
         $pdf->SetFillColor(215, 230, 255);
         $pdf->Cell(160, 8, 'GRAND TOTAL PENJUALAN', 1, 0, 'R', true);
@@ -868,8 +914,18 @@ class Penjualan extends Controller
             $nota = htmlspecialchars($row['no_nota']);
 
             $m = strtolower(trim($row['metode_pembayaran'] ?? ''));
-            $is_cash = empty($m) || $m === 'tunai' || strpos($m, 'cash') !== false;
-            if ($is_cash) {
+            $is_piutang = (strpos($m, 'piutang') !== false || strpos($m, 'kredit') !== false || strpos($m, 'tempo') !== false);
+            $is_cash = !$is_piutang && (empty($m) || $m === 'tunai' || strpos($m, 'cash') !== false);
+            if ($is_piutang) {
+                $dpNom = floatval($row['nominal_dp'] ?? 0);
+                $dpMetRaw = strtolower(trim($row['metode_dp'] ?? ''));
+                $isDpQris = ($dpNom > 0 && (strpos($dpMetRaw, 'qris') !== false || strpos($dpMetRaw, 'midtrans') !== false || strpos($dpMetRaw, 'transfer') !== false));
+                $dpText = ($dpNom > 0)
+                    ? ('DP: Rp ' . number_format($dpNom, 0, ',', '.') . ' (' . ($isDpQris ? 'QRIS' : 'Tunai') . ')')
+                    : 'Tanpa DP';
+                $badgeMetode = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill fw-semibold"><i class="fas fa-hand-holding-dollar me-1"></i> Piutang</span>'
+                             . '<small class="d-block text-muted mt-1" style="font-size: 0.72rem;">' . $dpText . '</small>';
+            } elseif ($is_cash) {
                 $badgeMetode = '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 rounded-pill fw-semibold"><i class="fas fa-money-bill-wave me-1"></i> Cash</span>';
             } else {
                 $badgeMetode = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 rounded-pill fw-semibold"><i class="fas fa-qrcode me-1"></i> QRIS (Midtrans)</span>';
@@ -952,10 +1008,15 @@ class Penjualan extends Controller
         $labaKotorTotal = $totalPenjualan - $totalHpp;
         $marginPersen = ($totalPenjualan > 0) ? round(($labaKotorTotal / $totalPenjualan) * 100, 1) : 0;
 
+        $dpInfo = (stripos($penjualan['metode_pembayaran'] ?? '', 'piutang') !== false)
+            ? $this->model('Penjualan_model')->getInfoDpPenjualan($id)
+            : null;
+
         echo json_encode([
             'status' => true,
             'data'   => [
                 'penjualan' => $penjualan,
+                'dp_info'   => $dpInfo,
                 'items'     => $detailList,
                 'ringkasan' => [
                     'total_penjualan' => $totalPenjualan,

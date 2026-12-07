@@ -67,14 +67,14 @@
                                 <label for="harga_beli" class="form-label fw-medium">Harga Beli</label>
                                 <div class="input-group">
                                     <span class="input-group-text">Rp</span>
-                                    <input type="number" class="form-control" id="harga_beli" name="harga_beli" required min="0" max="999999999" value="<?= $data['barang']['harga_beli'] ?? 0; ?>">
+                                    <input type="text" inputmode="numeric" class="form-control text-end fw-semibold format-ribuan-barang" id="harga_beli" name="harga_beli" required value="<?= number_format((float)($data['barang']['harga_beli'] ?? 0), 0, ',', '.'); ?>" autocomplete="off">
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <label for="harga_jual" class="form-label fw-medium">Harga Jual</label>
                                 <div class="input-group">
                                     <span class="input-group-text">Rp</span>
-                                    <input type="number" class="form-control" id="harga_jual" name="harga_jual" required min="0" max="999999999" value="<?= $data['barang']['harga_jual'] ?? 0; ?>">
+                                    <input type="text" inputmode="numeric" class="form-control text-end fw-semibold format-ribuan-barang" id="harga_jual" name="harga_jual" required value="<?= number_format((float)($data['barang']['harga_jual'] ?? 0), 0, ',', '.'); ?>" autocomplete="off">
                                 </div>
                             </div>
                         </div>
@@ -195,6 +195,13 @@ document.addEventListener('DOMContentLoaded', function() {
             buffer += e.key;
         }
     }, true);
+
+    document.querySelectorAll('.format-ribuan-barang').forEach(function(el) {
+        el.addEventListener('input', function() {
+            const clean = this.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+            this.value = clean ? clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+        });
+    });
 
     function flashBarcodeInput() {
         if (!barcodeInput) return;

@@ -29,6 +29,12 @@ class Piutang_model
                         GREATEST(0, (p.total_harga - p.total_dibayar)) AS sisa_piutang,
                         p.status_piutang,
                         p.keterangan_piutang AS keterangan,
+                        (
+                            SELECT GROUP_CONCAT(CONCAT(b.nama_barang, ' (', dp.jumlah, ')') SEPARATOR ', ')
+                            FROM detail_penjualan dp
+                            JOIN barang b ON dp.id_barang = b.id_barang
+                            WHERE dp.id_penjualan = p.id_penjualan
+                        ) AS barang_dijual,
                         DATEDIFF(p.jatuh_tempo, CURDATE()) AS sisa_hari_tempo
                     FROM penjualan p
                     WHERE p.metode_pembayaran = 'Piutang'
@@ -49,6 +55,7 @@ class Piutang_model
                         GREATEST(0, (sap.jumlah_piutang - sap.total_dibayar)) AS sisa_piutang,
                         sap.status_piutang,
                         sap.keterangan,
+                        sap.keterangan AS barang_dijual,
                         DATEDIFF(sap.jatuh_tempo, CURDATE()) AS sisa_hari_tempo
                     FROM saldo_awal_piutang sap
                 ) AS q
@@ -57,7 +64,7 @@ class Piutang_model
         $params = [];
 
         if (!empty($keyword)) {
-            $sql .= " AND (q.no_faktur LIKE :kw OR q.nama_pelanggan LIKE :kw OR q.no_telp LIKE :kw)";
+            $sql .= " AND (q.no_faktur LIKE :kw OR q.nama_pelanggan LIKE :kw OR q.no_telp LIKE :kw OR q.barang_dijual LIKE :kw)";
             $params['kw'] = "%{$keyword}%";
         }
 
@@ -208,6 +215,20 @@ class Piutang_model
         // 1. Ambil data piutang sebelum update
         $piutang = $this->getPiutangById($id_referensi, $sumber);
         if (!$piutang) {
+            $_SESSION['flash_piutang'] = ['type' => 'danger', 'message' => 'Data piutang tidak ditemukan.'];
+            return 0;
+        }
+
+        $sisa_piutang_saat_ini = max(0, round(floatval($piutang['total_piutang']) - floatval($piutang['total_dibayar']), 2));
+        if ($sisa_piutang_saat_ini <= 0) {
+            $_SESSION['flash_piutang'] = ['type' => 'danger', 'message' => 'Tagihan piutang ini sudah lunas, tidak dapat menerima pembayaran lagi.'];
+            return 0;
+        }
+        if ($jumlah_bayar > $sisa_piutang_saat_ini) {
+            $_SESSION['flash_piutang'] = [
+                'type' => 'danger',
+                'message' => 'Gagal menyimpan: Nominal penerimaan (Rp ' . number_format($jumlah_bayar, 0, ',', '.') . ') tidak boleh melebihi sisa piutang (Rp ' . number_format($sisa_piutang_saat_ini, 0, ',', '.') . ').'
+            ];
             return 0;
         }
 
@@ -288,6 +309,11 @@ class Piutang_model
 
         $jurnalModel->catatJurnal($noBukti, $tanggal_bayar, $entries, 'Pelunasan Piutang Konsumen ' . $noFaktur . ' - ' . $namaPelanggan);
 
+        $_SESSION['flash_piutang'] = [
+            'type' => 'success',
+            'message' => 'Penerimaan cicilan piutang sebesar Rp ' . number_format($jumlah_bayar, 0, ',', '.') . ' berhasil disimpan.'
+        ];
+
         return 1;
     }
 
@@ -314,6 +340,13 @@ class Piutang_model
                     COALESCE(pj.nama_pelanggan, sap.nama_konsumen, 'Pelanggan Umum') AS nama_pelanggan,
                     COALESCE(pj.no_telp, sap.no_telp, '-') AS no_telp,
                     COALESCE(pj.total_harga, sap.jumlah_piutang, 0) AS total_piutang,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT(CONCAT(b.nama_barang, ' (', dp.jumlah, ')') SEPARATOR ', ')
+                         FROM detail_penjualan dp JOIN barang b ON dp.id_barang = b.id_barang
+                         WHERE dp.id_penjualan = pj.id_penjualan),
+                        sap.keterangan,
+                        '-'
+                    ) AS barang_dijual,
                     SUM(pp.jumlah_bayar) OVER (
                         PARTITION BY COALESCE(pp.id_penjualan, CONCAT('sa_', pp.id_saldo_awal_piutang)) 
                         ORDER BY pp.tanggal_bayar ASC, pp.id_pembayaran ASC

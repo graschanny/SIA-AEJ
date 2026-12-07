@@ -193,11 +193,25 @@ class Dashboard_model
     }
 
     // 6. Ambil Riwayat Transaksi Terakhir (untuk Dashboard Kasir & Admin)
-    public function getTransaksiTerakhir($limit = 6)
+    public function getTransaksiTerakhir($limit = 5)
     {
         $query = "SELECT p.id_penjualan, p.no_nota, p.tanggal, p.total_harga, p.metode_pembayaran,
                          GROUP_CONCAT(CONCAT(b.nama_barang, ' (', dp.jumlah, ')') SEPARATOR ', ') as ringkasan_barang,
-                         COUNT(dp.id_detail) as total_item
+                         COUNT(dp.id_detail) as total_item,
+                         (
+                             SELECT pp.metode_bayar
+                             FROM pembayaran_piutang pp
+                             WHERE pp.id_penjualan = p.id_penjualan
+                               AND (pp.keterangan LIKE '%Uang Muka%' OR pp.keterangan LIKE '%DP%')
+                             ORDER BY pp.id_pembayaran ASC
+                             LIMIT 1
+                         ) AS metode_dp,
+                         (
+                             SELECT COALESCE(SUM(pp.jumlah_bayar), 0)
+                             FROM pembayaran_piutang pp
+                             WHERE pp.id_penjualan = p.id_penjualan
+                               AND (pp.keterangan LIKE '%Uang Muka%' OR pp.keterangan LIKE '%DP%')
+                         ) AS nominal_dp
                   FROM penjualan p
                   LEFT JOIN detail_penjualan dp ON p.id_penjualan = dp.id_penjualan
                   LEFT JOIN barang b ON dp.id_barang = b.id_barang

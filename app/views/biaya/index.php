@@ -325,7 +325,7 @@
                         </label>
                         <div class="input-group">
                             <span class="input-group-text bg-light text-muted fw-bold">Rp</span>
-                            <input type="number" step="0.01" min="1" class="form-control" id="nominal" name="nominal" placeholder="Contoh: 150000" required>
+                            <input type="text" inputmode="numeric" class="form-control text-end fw-bold" id="nominal" name="nominal" placeholder="Contoh: 150.000" autocomplete="off" required>
                         </div>
                     </div>
 
@@ -396,10 +396,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const previewNominalDebet = document.getElementById('previewNominalDebet');
     const previewNominalKredit = document.getElementById('previewNominalKredit');
 
+    function formatRibuanBiaya(val) {
+        const clean = (val || '').toString().replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+        return clean ? clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    }
+
     function updatePreview() {
         const bebanOpt = selectBeban.options[selectBeban.selectedIndex];
         const kasOpt = selectKas.options[selectKas.selectedIndex];
-        const nominalVal = parseFloat(inputNominal.value) || 0;
+        const nominalVal = parseInt((inputNominal.value || '').replace(/[^0-9]/g, ''), 10) || 0;
 
         const formatted = 'Rp ' + nominalVal.toLocaleString('id-ID');
 
@@ -411,7 +416,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (selectBeban) selectBeban.addEventListener('change', updatePreview);
     if (selectKas) selectKas.addEventListener('change', updatePreview);
-    if (inputNominal) inputNominal.addEventListener('input', updatePreview);
+    if (inputNominal) {
+        inputNominal.addEventListener('input', function() {
+            this.value = formatRibuanBiaya(this.value);
+            updatePreview();
+        });
+    }
 });
 </script>
 

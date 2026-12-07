@@ -286,7 +286,7 @@ class Pembayaran_model
             }
         }
         // Urutkan berdasarkan jatuh tempo ASC, lalu sisa tagihan DESC
-        usort($warning, function($a, $b) {
+        usort($warning, function ($a, $b) {
             if ($a['jatuh_tempo'] === $b['jatuh_tempo']) {
                 return $b['sisa_tagihan'] <=> $a['sisa_tagihan'];
             }
@@ -311,12 +311,12 @@ class Pembayaran_model
     // Simpan pembayaran dan otomatis update status penerimaan / saldo_awal_utang
     public function simpanPembayaran($data, $namaFileBukti = null)
     {
-        $id_referensi  = intval($data['id_penerimaan'] ?? $data['id_referensi'] ?? 0);
-        $sumber        = trim($data['sumber'] ?? 'penerimaan');
+        $id_referensi = intval($data['id_penerimaan'] ?? $data['id_referensi'] ?? 0);
+        $sumber = trim($data['sumber'] ?? 'penerimaan');
         $tanggal_bayar = !empty($data['tanggal_bayar']) ? trim($data['tanggal_bayar']) : date('Y-m-d');
-        $jumlah_bayar  = floatval(preg_replace('/[^0-9]/', '', $data['jumlah_bayar'] ?? '0'));
-        $metode_bayar  = trim($data['metode_bayar'] ?? 'Transfer Bank');
-        $keterangan    = trim($data['keterangan'] ?? '');
+        $jumlah_bayar = floatval(preg_replace('/[^0-9]/', '', $data['jumlah_bayar'] ?? '0'));
+        $metode_bayar = trim($data['metode_bayar'] ?? 'Transfer Bank');
+        $keterangan = trim($data['keterangan'] ?? '');
 
         if ($id_referensi <= 0 || $jumlah_bayar <= 0) {
             return 0;
@@ -325,6 +325,20 @@ class Pembayaran_model
         // 1. Ambil data tagihan sebelum update
         $tagihan = $this->getTagihanById($id_referensi, $sumber);
         if (!$tagihan) {
+            $_SESSION['flash_pembayaran'] = ['type' => 'danger', 'message' => 'Data tagihan tidak ditemukan.'];
+            return 0;
+        }
+
+        $sisa_tagihan_saat_ini = max(0, round(floatval($tagihan['total_biaya']) - floatval($tagihan['total_dibayar']), 2));
+        if ($sisa_tagihan_saat_ini <= 0) {
+            $_SESSION['flash_pembayaran'] = ['type' => 'danger', 'message' => 'Tagihan ini sudah lunas, tidak dapat menambah pembayaran lagi.'];
+            return 0;
+        }
+        if ($jumlah_bayar > $sisa_tagihan_saat_ini) {
+            $_SESSION['flash_pembayaran'] = [
+                'type' => 'danger',
+                'message' => 'Gagal menyimpan: Nominal pembayaran (Rp ' . number_format($jumlah_bayar, 0, ',', '.') . ') tidak boleh melebihi sisa tagihan (Rp ' . number_format($sisa_tagihan_saat_ini, 0, ',', '.') . ').'
+            ];
             return 0;
         }
 
@@ -404,6 +418,11 @@ class Pembayaran_model
             ];
             $jurnalModel->catatJurnal($noBuktiBayar, $tanggal_bayar, $entriesBayar, 'Pembayaran Tagihan Supplier ' . $noFakturRef);
         }
+
+        $_SESSION['flash_pembayaran'] = [
+            'type' => 'success',
+            'message' => 'Pembayaran tagihan supplier sebesar Rp ' . number_format($jumlah_bayar, 0, ',', '.') . ' berhasil disimpan.'
+        ];
 
         return 1;
     }

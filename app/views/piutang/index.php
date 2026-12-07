@@ -122,6 +122,15 @@
         </div>
     </div>
 
+    <?php if (!empty($_SESSION['flash_piutang'])): ?>
+        <?php $fp = $_SESSION['flash_piutang']; unset($_SESSION['flash_piutang']); ?>
+        <div class="alert alert-<?= $fp['type'] === 'success' ? 'success' : 'danger'; ?> alert-dismissible fade show rounded-3 shadow-sm mb-3" role="alert">
+            <i class="fas <?= $fp['type'] === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation'; ?> me-2"></i>
+            <?= htmlspecialchars($fp['message']); ?>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    <?php endif; ?>
+
     <!-- TAB NAVIGASI UTAMA -->
     <?php $s = $data['summary']; ?>
     <div class="mb-3">
@@ -239,18 +248,19 @@
                         <tr>
                             <th scope="col" style="width: 140px;">No. Faktur</th>
                             <th scope="col" style="width: 150px;">Tanggal & Tempo</th>
-                            <th scope="col" style="width: 220px;">Instansi / Pelanggan</th>
-                            <th scope="col" class="text-end" style="width: 130px;">Total Tagihan</th>
-                            <th scope="col" class="text-end" style="width: 130px;">Sudah Bayar</th>
-                            <th scope="col" class="text-end" style="width: 140px;">Sisa Piutang</th>
-                            <th scope="col" class="text-center" style="width: 110px;">Status</th>
-                            <th scope="col" class="text-center" style="min-width: 260px;">Aksi</th>
+                            <th scope="col" style="width: 180px;">Instansi / Pelanggan</th>
+                            <th scope="col" style="min-width: 170px;">Penjualan Barang</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Total Tagihan</th>
+                            <th scope="col" class="text-end" style="width: 125px;">Sudah Bayar</th>
+                            <th scope="col" class="text-end" style="width: 130px;">Sisa Piutang</th>
+                            <th scope="col" class="text-center" style="width: 105px;">Status</th>
+                            <th scope="col" class="text-center" style="min-width: 240px;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($data['piutang'])): ?>
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-5">
+                                <td colspan="9" class="text-center text-muted py-5">
                                     <i class="fas fa-hand-holding-dollar fs-2 text-secondary opacity-50 mb-2 d-block"></i>
                                     Belum ada daftar piutang pelanggan atau tidak ditemukan data yang sesuai.
                                 </td>
@@ -323,6 +333,11 @@
                                             <small class="text-muted">-</small>
                                         <?php endif; ?>
                                     </td>
+                                    <td>
+                                        <div class="text-dark small fw-medium" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; line-height: 1.4;" title="<?= htmlspecialchars($row['barang_dijual'] ?: '-'); ?>">
+                                            <i class="fas fa-boxes-stacked me-1 text-secondary opacity-75"></i><?= htmlspecialchars($row['barang_dijual'] ?: '-'); ?>
+                                        </div>
+                                    </td>
                                     <td class="text-end text-dark fw-semibold">
                                         Rp <?= number_format($row['total_piutang'], 0, ',', '.'); ?>
                                     </td>
@@ -364,6 +379,7 @@
                                                 data-id="<?= $row['id_referensi']; ?>" data-sumber="<?= $row['sumber']; ?>"
                                                 data-faktur="<?= htmlspecialchars($row['no_faktur']); ?>"
                                                 data-pelanggan="<?= htmlspecialchars($row['nama_pelanggan'] ?: 'Pelanggan'); ?>"
+                                                data-barang="<?= htmlspecialchars($row['barang_dijual'] ?: '-'); ?>"
                                                 data-bs-toggle="modal" data-bs-target="#modalDetailPiutang">
                                                 <i class="fas fa-eye me-1"></i> Detail
                                             </button>
@@ -475,6 +491,7 @@
                             <th scope="col" style="width: 120px;">Tgl Bayar</th>
                             <th scope="col" style="width: 140px;">No. Faktur</th>
                             <th scope="col" style="width: 170px;">Instansi / Pelanggan</th>
+                            <th scope="col" style="min-width: 160px;">Penjualan Barang</th>
                             <th scope="col" class="text-end" style="width: 125px;">Total Piutang</th>
                             <th scope="col" class="text-end" style="width: 125px;">Bayar Ini</th>
                             <th scope="col" class="text-end" style="width: 125px;">Sudah Masuk</th>
@@ -487,7 +504,7 @@
                     <tbody>
                         <?php if (empty($data['riwayat_semua'])): ?>
                             <tr>
-                                <td colspan="11" class="text-center text-muted py-5">
+                                <td colspan="12" class="text-center text-muted py-5">
                                     <i class="fas fa-clock-rotate-left fs-2 text-secondary opacity-50 mb-2 d-block"></i>
                                     Belum ada data riwayat penerimaan / pembayaran piutang yang tercatat.
                                 </td>
@@ -534,6 +551,11 @@
                                                 </a>
                                             </div>
                                         <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark small fw-medium" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; line-height: 1.4;" title="<?= htmlspecialchars($rh['barang_dijual'] ?? '-'); ?>">
+                                            <i class="fas fa-boxes-stacked me-1 text-secondary opacity-75"></i><?= htmlspecialchars($rh['barang_dijual'] ?? '-'); ?>
+                                        </div>
                                     </td>
                                     <!-- Harga Total Piutang -->
                                     <td class="text-end fw-semibold text-dark">
@@ -613,13 +635,13 @@
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-secondary mb-1">Faktur & Pelanggan</label>
-                            <input type="text" class="form-control form-control-sm fw-bold bg-light"
-                                id="modal_faktur_pelanggan" readonly disabled>
+                            <input type="text" class="form-control form-control-sm fw-bold bg-white text-dark"
+                                id="modal_faktur_pelanggan" readonly>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-secondary mb-1">Sisa Piutang Ditagih</label>
-                            <input type="text" class="form-control form-control-sm fw-bold text-danger bg-light"
-                                id="modal_sisa_tampil" readonly disabled>
+                            <input type="text" class="form-control form-control-sm fw-bold text-danger bg-white"
+                                id="modal_sisa_tampil" readonly>
                         </div>
                     </div>
 
@@ -639,7 +661,10 @@
                             <span class="input-group-text fw-bold bg-light text-muted">Rp</span>
                             <input type="text" class="form-control fw-bold text-primary fs-5 rounded-end" name="jumlah_bayar" id="modal_jumlah_bayar" placeholder="0" autocomplete="off" required>
                         </div>
-                        <div class="form-text text-muted">Ketik nominal tanpa .00 (otomatis berformat titik ribuan).</div>
+                        <div id="piutang_sisa_error" class="text-danger small fw-semibold mt-1 d-none">
+                            <i class="fas fa-exclamation-circle me-1"></i>Nominal tidak boleh melebihi sisa piutang.
+                        </div>
+                        <div class="form-text text-muted">Ketik nominal tanpa .00 (otomatis berformat titik ribuan, maksimal sesuai sisa piutang).</div>
                     </div>
 
                     <div class="mb-3">
@@ -668,7 +693,7 @@
                 <div class="modal-footer bg-light border-0 py-3 px-4">
                     <button type="button" class="btn btn-secondary rounded-pill px-3 fw-semibold"
                         data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
+                    <button type="submit" id="btn_submit_piutang" class="btn btn-primary rounded-pill px-4 fw-bold shadow-sm">
                         <i class="fas fa-save me-1"></i> Simpan Penerimaan
                     </button>
                 </div>
@@ -689,15 +714,20 @@
                     aria-label="Close"></button>
             </div>
             <div class="modal-body p-4">
-                <div
-                    class="bg-light p-3 rounded-3 mb-3 border d-flex flex-wrap justify-content-between align-items-center">
-                    <div>
-                        <span class="text-muted small">No. Faktur:</span>
-                        <strong class="text-dark ms-1 font-monospace fs-6" id="detail_faktur">-</strong>
+                <div class="bg-light p-3 rounded-3 mb-3 border">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+                        <div>
+                            <span class="text-muted small">No. Faktur:</span>
+                            <strong class="text-dark ms-1 font-monospace fs-6" id="detail_faktur">-</strong>
+                        </div>
+                        <div>
+                            <span class="text-muted small">Pelanggan / Instansi:</span>
+                            <strong class="text-primary ms-1" id="detail_pelanggan">-</strong>
+                        </div>
                     </div>
-                    <div>
-                        <span class="text-muted small">Pelanggan / Instansi:</span>
-                        <strong class="text-primary ms-1" id="detail_pelanggan">-</strong>
+                    <div class="border-top pt-2 mt-1">
+                        <span class="text-muted small"><i class="fas fa-boxes-stacked me-1 text-secondary"></i>Penjualan Barang / Keperluan:</span>
+                        <strong class="text-dark ms-1 small" id="detail_barang">-</strong>
                     </div>
                 </div>
 
@@ -706,11 +736,12 @@
                         <thead class="table-secondary text-uppercase small text-center fw-bold">
                             <tr>
                                 <th style="width: 5%;">No</th>
-                                <th style="width: 20%;">Tanggal</th>
-                                <th style="width: 25%;">Nominal Diterima</th>
-                                <th style="width: 20%;">Metode</th>
-                                <th style="width: 20%;">Keterangan</th>
-                                <th style="width: 10%;">Bukti</th>
+                                <th style="width: 14%;">Tanggal</th>
+                                <th style="width: 24%;">Penjualan Barang</th>
+                                <th style="width: 18%;">Nominal Diterima</th>
+                                <th style="width: 14%;">Metode</th>
+                                <th style="width: 16%;">Keterangan</th>
+                                <th style="width: 9%;">Bukti</th>
                             </tr>
                         </thead>
                         <tbody id="detail_body">
@@ -731,108 +762,161 @@
 document.addEventListener('DOMContentLoaded', function () {
     function formatRibuan(val) {
         if (val === undefined || val === null || val === '') return '';
-        var str = val.toString().trim();
-        if (/^\d+\.\d+$/.test(str)) {
-            str = Math.round(parseFloat(str)).toString();
-        }
-        var clean = str.replace(/[^0-9]/g, '');
+        var clean = val.toString().replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
         if (!clean) return '';
         return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     const inputJumlahBayar = document.getElementById('modal_jumlah_bayar');
+    const errorPiutangEl = document.getElementById('piutang_sisa_error');
+    const btnSubmitPiutang = document.getElementById('btn_submit_piutang');
+    const formPiutang = inputJumlahBayar ? inputJumlahBayar.closest('form') : null;
+    let maxSisaPiutang = 0;
+
+    function validatePiutangNominal() {
+        if (!inputJumlahBayar) return true;
+        const rawNum = parseInt((inputJumlahBayar.value || '').replace(/[^0-9]/g, ''), 10) || 0;
+        if (maxSisaPiutang > 0 && rawNum > maxSisaPiutang) {
+            inputJumlahBayar.classList.add('is-invalid');
+            if (errorPiutangEl) {
+                errorPiutangEl.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Nominal penerimaan melebihi sisa piutang (Maks: Rp ' + formatRibuan(maxSisaPiutang) + ')!';
+                errorPiutangEl.classList.remove('d-none');
+            }
+            if (btnSubmitPiutang) btnSubmitPiutang.disabled = true;
+            return false;
+        }
+        inputJumlahBayar.classList.remove('is-invalid');
+        if (errorPiutangEl) errorPiutangEl.classList.add('d-none');
+        if (btnSubmitPiutang) btnSubmitPiutang.disabled = false;
+        return true;
+    }
+
     if (inputJumlahBayar) {
-        inputJumlahBayar.addEventListener('input', function() {
+        inputJumlahBayar.addEventListener('input', function () {
             this.value = formatRibuan(this.value);
+            validatePiutangNominal();
+        });
+    }
+
+    if (formPiutang) {
+        formPiutang.addEventListener('submit', function (e) {
+            const rawNum = parseInt((inputJumlahBayar.value || '').replace(/[^0-9]/g, ''), 10) || 0;
+            if (rawNum <= 0) {
+                e.preventDefault();
+                inputJumlahBayar.classList.add('is-invalid');
+                if (errorPiutangEl) {
+                    errorPiutangEl.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>Nominal penerimaan harus lebih dari Rp 0!';
+                    errorPiutangEl.classList.remove('d-none');
+                }
+                return;
+            }
+            if (!validatePiutangNominal()) {
+                e.preventDefault();
+            }
         });
     }
 
     // 1. Tombol Buka Modal Bayar
-    document.querySelectorAll('.btn-modal-bayar').forEach(function(btn) {
+    document.querySelectorAll('.btn-modal-bayar').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const id = this.getAttribute('data-id');
             const sumber = this.getAttribute('data-sumber');
             const faktur = this.getAttribute('data-faktur');
             const pelanggan = this.getAttribute('data-pelanggan');
             const sisaRaw = this.getAttribute('data-sisa');
-            const sisa = Math.round(parseFloat(sisaRaw) || 0);
+            const sisa = Math.max(0, Math.round(parseFloat(sisaRaw) || 0));
+            maxSisaPiutang = sisa;
 
             document.getElementById('modal_id_referensi').value = id;
             document.getElementById('modal_sumber').value = sumber;
             document.getElementById('modal_faktur_pelanggan').value = faktur + ' - ' + pelanggan;
             document.getElementById('modal_sisa_tampil').value = 'Rp ' + formatRibuan(sisa);
-            
+
             // Dikosongkan agar diinput sendiri secara manual oleh pengguna
-            const inputBayar = document.getElementById('modal_jumlah_bayar');
-            if (inputBayar) {
-                inputBayar.value = '';
+            if (inputJumlahBayar) {
+                inputJumlahBayar.value = '';
+                validatePiutangNominal();
             }
         });
     });
 
-                const inputBayar = document.getElementById('modal_jumlah_bayar');
-                inputBayar.max = sisa;
-                inputBayar.max = sisa;
-            });
+    // 2. Tombol Buka Modal Detail Riwayat
+    document.querySelectorAll('.btn-modal-detail').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const id = this.getAttribute('data-id');
+            const sumber = this.getAttribute('data-sumber');
+            const faktur = this.getAttribute('data-faktur') || '-';
+            const pelanggan = this.getAttribute('data-pelanggan') || '-';
+            const barang = this.getAttribute('data-barang') || '-';
 
-            // 2. Tombol Buka Modal Detail Riwayat
-            document.querySelectorAll('.btn-modal-detail').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const id = this.getAttribute('data-id');
-                    const sumber = this.getAttribute('data-sumber');
-                    const faktur = this.getAttribute('data-faktur');
-                    const pelanggan = this.getAttribute('data-pelanggan');
+            document.getElementById('detail_faktur').textContent = faktur;
+            document.getElementById('detail_pelanggan').textContent = pelanggan;
+            document.getElementById('detail_barang').textContent = barang;
 
-                    document.getElementById('detail_faktur').textContent = faktur;
-                    document.getElementById('detail_pelanggan').textContent = pelanggan;
+            const tbody = document.getElementById('detail_body');
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Memuat riwayat pembayaran...</td></tr>';
 
-                    const tbody = document.getElementById('detail_body');
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin me-2"></i>Memuat riwayat pembayaran...</td></tr>';
+            const formData = new FormData();
+            formData.append('id_referensi', id);
+            formData.append('sumber', sumber);
 
-                    const formData = new FormData();
-                    formData.append('id_referensi', id);
-                    formData.append('sumber', sumber);
+            fetch('<?= BASEURL; ?>/piutang/getRiwayat', {
+                method: 'POST',
+                body: formData
+            })
+                .then(res => res.json())
+                .then(data => {
+                    tbody.innerHTML = '';
+                    if (!data || data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4"><i class="fas fa-circle-info me-1"></i>Belum ada riwayat cicilan pelunasan untuk tagihan ini.</td></tr>';
+                        return;
+                    }
 
-                    fetch('<?= BASEURL; ?>/piutang/getRiwayat', {
-                        method: 'POST',
-                        body: formData
-                    })
-                        .then(res => res.json())
-                        .then(data => {
-                            tbody.innerHTML = '';
-                            if (!data || data.length === 0) {
-                                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4"><i class="fas fa-circle-info me-1"></i>Belum ada riwayat cicilan pelunasan untuk tagihan ini.</td></tr>';
-                                return;
+                    data.forEach((row, idx) => {
+                        let buktiBtn = '<span class="text-muted small">-</span>';
+                        if (row.bukti_bayar) {
+                            buktiBtn = `<a href="<?= BASEURL; ?>/img/bukti_piutang/${encodeURIComponent(row.bukti_bayar)}" target="_blank" class="btn btn-xs btn-outline-primary py-0 px-2 rounded" title="Lihat Foto Bukti"><i class="fas fa-image"></i></a>`;
+                        }
+
+                        let tgl = row.tanggal_bayar || '-';
+                        if (row.tanggal_bayar) {
+                            const parts = row.tanggal_bayar.split(' ')[0].split('-');
+                            if (parts.length === 3) {
+                                tgl = `${parts[2]}/${parts[1]}/${parts[0]}`;
                             }
+                        }
 
-                            data.forEach((row, idx) => {
-                                let buktiBtn = '<span class="text-muted small">-</span>';
-                                if (row.bukti_bayar) {
-                                    buktiBtn = `<a href="<?= BASEURL; ?>/img/bukti_piutang/${row.bukti_bayar}" target="_blank" class="btn btn-xs btn-outline-primary py-0 px-2 rounded" title="Lihat Foto Bukti"><i class="fas fa-image"></i></a>`;
-                                }
+                        const nominal = Math.round(parseFloat(row.jumlah_bayar) || 0).toLocaleString('id-ID');
 
-                                const tgl = new Date(row.tanggal_bayar).toLocaleDateString('id-ID', {
-                                    day: '2-digit', month: '2-digit', year: 'numeric'
-                                });
-
-                                const tr = `
-                        <tr>
-                            <td class="text-center fw-semibold">${idx + 1}</td>
-                            <td class="text-center font-monospace">${tgl}</td>
-                            <td class="text-end fw-bold text-success">Rp ${parseFloat(row.jumlah_bayar).toLocaleString('id-ID')}</td>
-                            <td class="text-center"><span class="badge bg-light text-dark border">${row.metode_bayar || 'Tunai'}</span></td>
-                            <td><small class="text-muted">${row.keterangan || '-'}</small></td>
-                            <td class="text-center">${buktiBtn}</td>
-                        </tr>
-                    `;
-                                tbody.innerHTML += tr;
-                            });
-                        })
-                        .catch(err => {
-                            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">Gagal memuat data riwayat pembayaran.</td></tr>';
-                            console.error(err);
-                        });
+                        const tr = `
+                            <tr>
+                                <td class="text-center fw-semibold">${idx + 1}</td>
+                                <td class="text-center font-monospace">${escapeHtml(tgl)}</td>
+                                <td class="small text-dark fw-medium">${escapeHtml(barang)}</td>
+                                <td class="text-end fw-bold text-success">Rp ${nominal}</td>
+                                <td class="text-center"><span class="badge bg-light text-dark border">${escapeHtml(row.metode_bayar || 'Tunai')}</span></td>
+                                <td><small class="text-muted">${escapeHtml(row.keterangan || '-')}</small></td>
+                                <td class="text-center">${buktiBtn}</td>
+                            </tr>
+                        `;
+                        tbody.innerHTML += tr;
+                    });
+                })
+                .catch(err => {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Gagal memuat data riwayat pembayaran.</td></tr>';
+                    console.error(err);
                 });
-            });
         });
+    });
+});
 </script>

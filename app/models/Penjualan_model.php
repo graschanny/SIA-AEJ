@@ -17,9 +17,14 @@ class Penjualan_model
 
         // Ekstrak data piutang jika ada
         $nama_pelanggan     = !empty($piutangData['nama_pelanggan']) ? trim($piutangData['nama_pelanggan']) : null;
-        $no_telp            = !empty($piutangData['no_telp']) ? trim($piutangData['no_telp']) : null;
+        $no_telp            = !empty($piutangData['no_telp']) ? preg_replace('/[^0-9]/', '', trim($piutangData['no_telp'])) : null;
         $jatuh_tempo        = !empty($piutangData['jatuh_tempo']) ? trim($piutangData['jatuh_tempo']) : null;
         $uang_muka          = floatval($piutangData['uang_muka'] ?? 0);
+        if ($uang_muka > $total_harga) $uang_muka = $total_harga;
+        $metode_dp_raw      = trim($piutangData['metode_dp'] ?? 'Tunai');
+        $is_dp_qris         = (stripos($metode_dp_raw, 'qris') !== false || stripos($metode_dp_raw, 'midtrans') !== false);
+        $metode_dp_label    = $is_dp_qris ? 'QRIS' : 'Tunai';
+        $metode_dp_bayar    = $is_dp_qris ? 'QRIS (Midtrans)' : 'Tunai / Cash';
         $keterangan_piutang = !empty($piutangData['keterangan_piutang']) ? trim($piutangData['keterangan_piutang']) : null;
 
         $status_piutang = 'Lunas';
@@ -57,11 +62,14 @@ class Penjualan_model
 
         // Jika transaksi Piutang ada Uang Muka (DP), catat juga di tabel pembayaran_piutang
         if ($uang_muka > 0 && $metode_pembayaran === 'Piutang') {
+            $ketDp = 'Uang Muka (DP) Penjualan via ' . $metode_dp_label;
             $this->db->query("INSERT INTO pembayaran_piutang (id_penjualan, tanggal_bayar, jumlah_bayar, metode_bayar, keterangan) 
-                              VALUES (:id_penjualan, :tgl, :jml, 'Tunai / Cash', 'Uang Muka (DP) Penjualan')");
+                              VALUES (:id_penjualan, :tgl, :jml, :metode_bayar, :ket)");
             $this->db->bind('id_penjualan', $id_penjualan);
             $this->db->bind('tgl', date('Y-m-d'));
             $this->db->bind('jml', $uang_muka);
+            $this->db->bind('metode_bayar', $metode_dp_bayar);
+            $this->db->bind('ket', $ketDp);
             $this->db->execute();
         }
 
@@ -157,14 +165,15 @@ class Penjualan_model
         $entriesJurnal = [];
 
         if ($isPiutang) {
-            // Jika ada Uang Muka (DP), pecah jadi Debet Kas (101) dan Debet Piutang Dagang (103)
+            // Jika ada Uang Muka (DP), pecah jadi Debet Kas/Bank (101/102 sesuai metode DP) dan Debet Piutang Dagang (103)
             $sisaPiutang = max(0, $nominalKas - $uang_muka);
             if ($uang_muka > 0) {
+                $akunDp = $is_dp_qris ? '102' : '101';
                 $entriesJurnal[] = [
-                    'kode_akun' => '101', // Kas Tunai
+                    'kode_akun' => $akunDp, // Kas Tunai (101) atau Bank/QRIS (102)
                     'debet' => $uang_muka,
                     'kredit' => 0,
-                    'keterangan' => 'DP Penjualan ' . $no_nota . $labelKetPelanggan
+                    'keterangan' => 'DP Penjualan (' . $metode_dp_label . ') ' . $no_nota . $labelKetPelanggan
                 ];
             }
             if ($sisaPiutang > 0) {
@@ -239,6 +248,15 @@ class Penjualan_model
         return $this->db->single();
     }
 
+    public function getInfoDpPenjualan($id_penjualan)
+    {
+        $this->db->query("SELECT metode_bayar, jumlah_bayar FROM pembayaran_piutang 
+                          WHERE id_penjualan = :id AND (keterangan LIKE '%Uang Muka%' OR keterangan LIKE '%DP%') 
+                          ORDER BY id_pembayaran ASC LIMIT 1");
+        $this->db->bind('id', $id_penjualan);
+        return $this->db->single();
+    }
+
     // Mengambil detail barang apa saja yang ada di dalam transaksi tersebut
     public function getDetailPenjualan($id_penjualan)
     {
@@ -255,7 +273,21 @@ class Penjualan_model
     public function getAllPenjualan($keyword = '', $tgl_mulai = '', $tgl_selesai = '', $metode = '')
     {
         $query = "SELECT p.*, 
-                         GROUP_CONCAT(CONCAT(b.nama_barang, ' x', dp.jumlah) SEPARATOR ', ') as daftar_barang
+                         GROUP_CONCAT(CONCAT(b.nama_barang, ' x', dp.jumlah) SEPARATOR ', ') as daftar_barang,
+                         (
+                             SELECT pp.metode_bayar
+                             FROM pembayaran_piutang pp
+                             WHERE pp.id_penjualan = p.id_penjualan
+                               AND (pp.keterangan LIKE '%Uang Muka%' OR pp.keterangan LIKE '%DP%')
+                             ORDER BY pp.id_pembayaran ASC
+                             LIMIT 1
+                         ) AS metode_dp,
+                         (
+                             SELECT COALESCE(SUM(pp.jumlah_bayar), 0)
+                             FROM pembayaran_piutang pp
+                             WHERE pp.id_penjualan = p.id_penjualan
+                               AND (pp.keterangan LIKE '%Uang Muka%' OR pp.keterangan LIKE '%DP%')
+                         ) AS nominal_dp
                   FROM penjualan p
                   LEFT JOIN detail_penjualan dp ON p.id_penjualan = dp.id_penjualan
                   LEFT JOIN barang b ON dp.id_barang = b.id_barang ";
@@ -263,9 +295,9 @@ class Penjualan_model
         $conditions = [];
         $params = [];
 
-        // Filter kata kunci (nama barang atau no nota)
+        // Filter kata kunci (nama barang, no nota, atau pelanggan)
         if (!empty($keyword)) {
-            $conditions[] = "(b.nama_barang LIKE :keyword OR p.no_nota LIKE :keyword)";
+            $conditions[] = "(b.nama_barang LIKE :keyword OR p.no_nota LIKE :keyword OR p.nama_pelanggan LIKE :keyword)";
             $params['keyword'] = "%$keyword%";
         }
 
@@ -280,13 +312,15 @@ class Penjualan_model
             $params['tgl_selesai'] = $tgl_selesai;
         }
 
-        // Filter metode pembayaran (Cash/Tunai vs QRIS/Midtrans)
+        // Filter metode pembayaran (Cash/Tunai, QRIS/Midtrans, atau Piutang)
         if (!empty($metode)) {
             $m = strtolower(trim($metode));
             if ($m === 'cash' || $m === 'tunai') {
                 $conditions[] = "(p.metode_pembayaran = 'Tunai' OR p.metode_pembayaran IS NULL OR p.metode_pembayaran = '' OR p.metode_pembayaran LIKE '%Cash%')";
+            } elseif ($m === 'piutang') {
+                $conditions[] = "(p.metode_pembayaran LIKE '%Piutang%')";
             } elseif ($m === 'qris' || $m === 'midtrans' || $m === 'bank') {
-                $conditions[] = "(p.metode_pembayaran != 'Tunai' AND p.metode_pembayaran IS NOT NULL AND p.metode_pembayaran != '' AND p.metode_pembayaran NOT LIKE '%Cash%')";
+                $conditions[] = "(p.metode_pembayaran != 'Tunai' AND p.metode_pembayaran IS NOT NULL AND p.metode_pembayaran != '' AND p.metode_pembayaran NOT LIKE '%Cash%' AND p.metode_pembayaran NOT LIKE '%Piutang%')";
             }
         }
 

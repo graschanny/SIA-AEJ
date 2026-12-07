@@ -51,10 +51,11 @@ class Piutang extends Controller
                 $ext = pathinfo($_FILES['bukti_bayar']['name'], PATHINFO_EXTENSION);
                 $namaFileBukti = 'PIUTANG_' . time() . '_' . rand(100, 999) . '.' . $ext;
 
-                if (!is_dir('public/img/bukti_piutang')) {
-                    mkdir('public/img/bukti_piutang', 0777, true);
+                $targetDir = __DIR__ . '/../../public/img/bukti_piutang/';
+                if (!is_dir($targetDir)) {
+                    mkdir($targetDir, 0777, true);
                 }
-                move_uploaded_file($_FILES['bukti_bayar']['tmp_name'], 'public/img/bukti_piutang/' . $namaFileBukti);
+                move_uploaded_file($_FILES['bukti_bayar']['tmp_name'], $targetDir . $namaFileBukti);
             }
 
             if ($this->model('Piutang_model')->simpanPembayaran($_POST, $namaFileBukti) > 0) {
@@ -62,6 +63,8 @@ class Piutang extends Controller
                 exit;
             }
         }
+        header('Location: ' . BASEURL . '/piutang?tab=tagihan');
+        exit;
     }
 
     public function getRiwayat()

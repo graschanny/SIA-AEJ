@@ -118,14 +118,10 @@
             </div>
         </div>
         <div class="col-md-3 col-sm-6">
-            <div class="kpi-mini-card shadow-sm border-start border-4 border-secondary">
-                <div class="text-muted small fw-semibold text-uppercase">Porsi QRIS / Midtrans</div>
-                <?php 
-                    $omsetTotal = $data['total_omset'] ?? 0;
-                    $persenQris = $omsetTotal > 0 ? round((($data['total_qris'] ?? 0) / $omsetTotal) * 100, 1) : 0;
-                ?>
-                <h4 class="fw-bold text-dark mb-0 mt-1"><?= $persenQris; ?>%</h4>
-                <small class="text-muted">Adopsi Midtrans Gateway</small>
+            <div class="kpi-mini-card shadow-sm border-start border-4 border-warning">
+                <div class="text-muted small fw-semibold text-uppercase">Penjualan Piutang</div>
+                <h4 class="fw-bold text-warning-emphasis mb-0 mt-1">Rp <?= number_format($data['total_piutang'] ?? 0, 0, ',', '.'); ?></h4>
+                <small class="text-muted"><i class="fas fa-hand-holding-dollar me-1 text-warning"></i> Kredit / Tempo</small>
             </div>
         </div>
     </div>
@@ -156,6 +152,7 @@
                         <option value="">Semua Metode</option>
                         <option value="Cash" <?= ($data['metode'] ?? '') === 'Cash' ? 'selected' : ''; ?>>Cash (Tunai)</option>
                         <option value="QRIS" <?= in_array($data['metode'] ?? '', ['QRIS', 'Midtrans']) ? 'selected' : ''; ?>>QRIS (Midtrans Gateway)</option>
+                        <option value="Piutang" <?= ($data['metode'] ?? '') === 'Piutang' ? 'selected' : ''; ?>>Piutang (Kredit)</option>
                     </select>
                 </div>
                 <div class="col-md-2 col-sm-6">
@@ -210,7 +207,9 @@
                     <?php else : ?>
                         <?php foreach($data['laporan'] as $row) : ?>
                             <?php 
-                                $is_cash = empty($row['metode_pembayaran']) || $row['metode_pembayaran'] === 'Tunai' || stripos($row['metode_pembayaran'], 'cash') !== false;
+                                $mLower = strtolower(trim($row['metode_pembayaran'] ?? ''));
+                                $is_piutang = (strpos($mLower, 'piutang') !== false || strpos($mLower, 'kredit') !== false || strpos($mLower, 'tempo') !== false);
+                                $is_cash = !$is_piutang && (empty($mLower) || $mLower === 'tunai' || strpos($mLower, 'cash') !== false);
                             ?>
                             <tr>
                                 <td class="text-center text-muted fw-bold"><?= $no++; ?></td>
@@ -229,7 +228,23 @@
                                     </small>
                                 </td>
                                 <td class="text-center">
-                                    <?php if ($is_cash): ?>
+                                    <?php if ($is_piutang): ?>
+                                        <?php
+                                            $dpNom = floatval($row['nominal_dp'] ?? 0);
+                                            $dpMetRaw = strtolower(trim($row['metode_dp'] ?? ''));
+                                            $isDpQris = ($dpNom > 0 && (strpos($dpMetRaw, 'qris') !== false || strpos($dpMetRaw, 'midtrans') !== false || strpos($dpMetRaw, 'transfer') !== false));
+                                        ?>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill fw-semibold">
+                                            <i class="fas fa-hand-holding-dollar me-1"></i> Piutang
+                                        </span>
+                                        <small class="d-block text-muted mt-1" style="font-size: 0.72rem;">
+                                            <?php if ($dpNom > 0): ?>
+                                                DP: Rp <?= number_format($dpNom, 0, ',', '.'); ?> (<?= $isDpQris ? 'QRIS' : 'Tunai'; ?>)
+                                            <?php else: ?>
+                                                Tanpa DP
+                                            <?php endif; ?>
+                                        </small>
+                                    <?php elseif ($is_cash): ?>
                                         <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 rounded-pill fw-semibold">
                                             <i class="fas fa-money-bill-wave me-1"></i> Cash
                                         </span>
@@ -499,10 +514,24 @@ document.addEventListener('DOMContentLoaded', function() {
                 const cust = p.nama_pelanggan ? (' (' + p.nama_pelanggan + ')') : ' (Umum)';
                 document.getElementById('dt_kasir_pelanggan').textContent = kasir + cust;
 
-                const isCash = (!p.metode_pembayaran || p.metode_pembayaran.toLowerCase().indexOf('cash') !== -1 || p.metode_pembayaran.toLowerCase().indexOf('tunai') !== -1);
-                document.getElementById('dt_metode').innerHTML = isCash 
-                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill fw-semibold"><i class="fas fa-money-bill-wave me-1"></i> Cash (Tunai)</span>'
-                    : '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 rounded-pill fw-semibold"><i class="fas fa-qrcode me-1"></i> ' + (p.metode_pembayaran || 'QRIS') + '</span>';
+                const mLower = (p.metode_pembayaran || '').toLowerCase();
+                const isPiutang = (mLower.indexOf('piutang') !== -1 || mLower.indexOf('kredit') !== -1 || mLower.indexOf('tempo') !== -1);
+                const isCash = !isPiutang && (!p.metode_pembayaran || mLower.indexOf('cash') !== -1 || mLower.indexOf('tunai') !== -1);
+                if (isPiutang) {
+                    const dpInfo = res.data.dp_info;
+                    let dpTxt = 'Tanpa DP';
+                    if (dpInfo && parseFloat(dpInfo.jumlah_bayar) > 0) {
+                        const isDpQris = (dpInfo.metode_bayar || '').toLowerCase().indexOf('qris') !== -1 || (dpInfo.metode_bayar || '').toLowerCase().indexOf('midtrans') !== -1;
+                        dpTxt = 'DP: ' + formatRupiah(dpInfo.jumlah_bayar) + ' (' + (isDpQris ? 'QRIS' : 'Tunai') + ')';
+                    }
+                    document.getElementById('dt_metode').innerHTML =
+                        '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2.5 py-1 rounded-pill fw-semibold"><i class="fas fa-hand-holding-dollar me-1"></i> Piutang</span>' +
+                        '<small class="d-block text-muted mt-1">' + dpTxt + '</small>';
+                } else {
+                    document.getElementById('dt_metode').innerHTML = isCash 
+                        ? '<span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill fw-semibold"><i class="fas fa-money-bill-wave me-1"></i> Cash (Tunai)</span>'
+                        : '<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 rounded-pill fw-semibold"><i class="fas fa-qrcode me-1"></i> ' + (p.metode_pembayaran || 'QRIS') + '</span>';
+                }
 
                 // KPI Ringkasan
                 document.getElementById('dt_kpi_omset').textContent = formatRupiah(r.total_penjualan);
